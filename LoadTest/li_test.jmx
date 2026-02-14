@@ -1,0 +1,237 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jmeterTestPlan version="1.2" properties="5.0" jmeter="5.6.3">
+  <hashTree>
+    <TestPlan guiclass="TestPlanGui" testclass="TestPlan" testname="IPDR API Load Test" enabled="true">
+      <stringProp name="TestPlan.comments">针对 targetManage 接口的 5QPS 压测</stringProp>
+      <boolProp name="TestPlan.functional_mode">false</boolProp>
+      <boolProp name="TestPlan.tearDown_on_shutdown">true</boolProp>
+      <boolProp name="TestPlan.serialize_threadgroups">false</boolProp>
+      <elementProp name="TestPlan.user_defined_variables" elementType="Arguments" guiclass="ArgumentsPanel" testclass="Arguments" testname="User Defined Variables" enabled="true">
+        <collectionProp name="Arguments.arguments">
+          <elementProp name="host" elementType="Argument">
+            <stringProp name="Argument.name">host</stringProp>
+            <stringProp name="Argument.value">localhost</stringProp>
+            <stringProp name="Argument.metadata">=</stringProp>
+          </elementProp>
+          <elementProp name="port" elementType="Argument">
+            <stringProp name="Argument.name">port</stringProp>
+            <stringProp name="Argument.value">9999</stringProp>
+            <stringProp name="Argument.metadata">=</stringProp>
+          </elementProp>
+          <elementProp name="tokenId" elementType="Argument">
+            <stringProp name="Argument.name">tokenId</stringProp>
+            <stringProp name="Argument.value">fdd246c4fcae82fe41921def69b4e86e</stringProp>
+            <stringProp name="Argument.metadata">=</stringProp>
+          </elementProp>
+          <elementProp name="targetId" elementType="Argument">
+            <stringProp name="Argument.name">targetId</stringProp>
+            <stringProp name="Argument.value">1e75a49f02fef0f5de71e7aa581fe75c</stringProp>
+            <stringProp name="Argument.metadata">=</stringProp>
+          </elementProp>
+        </collectionProp>
+      </elementProp>
+    </TestPlan>
+    <hashTree>
+      <HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="HTTP Header Manager" enabled="true">
+        <collectionProp name="HeaderManager.headers">
+          <elementProp name="" elementType="Header">
+            <stringProp name="Header.name">Content-Type</stringProp>
+            <stringProp name="Header.value">application/json</stringProp>
+          </elementProp>
+          <elementProp name="" elementType="Header">
+            <stringProp name="Header.name">Cookie</stringProp>
+            <stringProp name="Header.value">tokenId=${tokenId}</stringProp>
+          </elementProp>
+        </collectionProp>
+      </HeaderManager>
+      <hashTree/>
+      <ConfigTestElement guiclass="HttpDefaultsGui" testclass="ConfigTestElement" testname="HTTP Request Defaults" enabled="true">
+        <stringProp name="HTTPSampler.domain">${host}</stringProp>
+        <stringProp name="HTTPSampler.port">${port}</stringProp>
+        <stringProp name="HTTPSampler.contentEncoding">UTF-8</stringProp>
+        <elementProp name="HTTPsampler.Arguments" elementType="Arguments" guiclass="HTTPArgumentsPanel" testclass="Arguments" testname="User Defined Variables" enabled="true">
+          <collectionProp name="Arguments.arguments"/>
+        </elementProp>
+        <stringProp name="HTTPSampler.implementation">HttpClient4</stringProp>
+      </ConfigTestElement>
+      <hashTree/>
+      <ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="Thread Group" enabled="true">
+        <intProp name="ThreadGroup.num_threads">5</intProp>
+        <intProp name="ThreadGroup.ramp_time">1</intProp>
+        <boolProp name="ThreadGroup.same_user_on_next_iteration">true</boolProp>
+        <stringProp name="ThreadGroup.on_sample_error">continue</stringProp>
+        <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" testname="Loop Controller" enabled="true">
+          <intProp name="LoopController.loops">-1</intProp>
+          <boolProp name="LoopController.continue_forever">false</boolProp>
+        </elementProp>
+        <boolProp name="ThreadGroup.scheduler">true</boolProp>
+        <stringProp name="ThreadGroup.duration">30</stringProp>
+        <stringProp name="ThreadGroup.delay"></stringProp>
+      </ThreadGroup>
+      <hashTree>
+        <ConstantThroughputTimer guiclass="TestBeanGUI" testclass="ConstantThroughputTimer" testname="Constant Throughput Timer" enabled="true">
+          <intProp name="calcMode">2</intProp>
+          <doubleProp>
+            <name>throughput</name>
+            <value>300.0</value>
+            <savedValue>0.0</savedValue>
+          </doubleProp>
+        </ConstantThroughputTimer>
+        <hashTree/>
+        <JSR223PreProcessor guiclass="TestBeanGUI" testclass="JSR223PreProcessor" testname="JSR223 PreProcessor (Data Gen)" enabled="true">
+          <stringProp name="cacheKey">true</stringProp>
+          <stringProp name="filename"></stringProp>
+          <stringProp name="parameters"></stringProp>
+          <stringProp name="script">import java.util.Random
+
+// 1. 定义全局 subscriberId 池
+def globalSubList = [
+    &quot;8617227574386&quot;, &quot;8619098066485&quot;, &quot;8618573163761&quot;, 
+    &quot;8613300000001&quot;, &quot;8613300000002&quot;, &quot;8613300000003&quot;
+]
+
+// 2. 定义时间范围池
+def timeRanges = [
+    [&quot;2026.01.30 00:00:00&quot;, &quot;2026.01.30 23:59:59&quot;],
+    [&quot;2026-01-28 12:00:00&quot;, &quot;2026-02-04 11:59:59&quot;],
+    [&quot;2026-01-05 12:00:00&quot;, &quot;2026-02-04 11:59:59&quot;],
+    [&quot;2025-11-06 12:00:00&quot;, &quot;2026-02-04 11:59:59&quot;]
+]
+
+Random rand = new Random()
+
+// --- 逻辑A: 随机选取时间范围 ---
+def selectedRange = timeRanges[rand.nextInt(timeRanges.size())]
+vars.put(&quot;p_startTime&quot;, selectedRange[0])
+vars.put(&quot;p_endTime&quot;, selectedRange[1])
+
+// --- 逻辑B: 随机选取 1~2 个 subscriberId ---
+def pickCount = rand.nextInt(2) + 1 // 生成 1 或 2
+def pickedSubs = []
+// 简单的去重随机选取逻辑
+while (pickedSubs.size() &lt; pickCount) {
+    def candidate = globalSubList[rand.nextInt(globalSubList.size())]
+    if (!pickedSubs.contains(candidate)) {
+        pickedSubs.add(candidate)
+    }
+}
+
+// 构造 JSON 数组字符串
+def subListJson = new StringBuilder(&quot;[&quot;)
+for (int i = 0; i &lt; pickedSubs.size(); i++) {
+    subListJson.append(&quot;\&quot;&quot;).append(pickedSubs[i]).append(&quot;\&quot;&quot;)
+    if (i &lt; pickedSubs.size() - 1) {
+        subListJson.append(&quot;,&quot;)
+    }
+}
+subListJson.append(&quot;]&quot;)
+
+vars.put(&quot;p_subListJson&quot;, subListJson.toString())
+</stringProp>
+          <stringProp name="scriptLanguage">groovy</stringProp>
+        </JSR223PreProcessor>
+        <hashTree/>
+        <RandomController guiclass="RandomControlGui" testclass="RandomController" testname="Random Controller" enabled="true">
+          <intProp name="InterleaveControl.style">1</intProp>
+        </RandomController>
+        <hashTree>
+          <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="API 1: dataList" enabled="true">
+            <stringProp name="HTTPSampler.path">/targetManage/detail/activityEvents/dataList</stringProp>
+            <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+            <stringProp name="HTTPSampler.method">POST</stringProp>
+            <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+            <boolProp name="HTTPSampler.postBodyRaw">true</boolProp>
+            <elementProp name="HTTPsampler.Arguments" elementType="Arguments">
+              <collectionProp name="Arguments.arguments">
+                <elementProp name="" elementType="HTTPArgument">
+                  <boolProp name="HTTPArgument.always_encode">false</boolProp>
+                  <stringProp name="Argument.value">{&#xd;
+    &quot;targetId&quot;: &quot;${targetId}&quot;,&#xd;
+    &quot;tableId&quot;: &quot;ntc_agg_ipdr_l1.json&quot;,&#xd;
+    &quot;startTime&quot;: &quot;${p_startTime}&quot;,&#xd;
+    &quot;endTime&quot;: &quot;${p_endTime}&quot;,&#xd;
+    &quot;subscriberIdList&quot;: ${p_subListJson},&#xd;
+    &quot;advancedFilterList&quot;: [&#xd;
+        {&#xd;
+            &quot;column&quot;: &quot;c2s_byte_num&quot;,&#xd;
+            &quot;operator&quot;: &quot;BETWEEN&quot;,&#xd;
+            &quot;valueList&quot;: [ 10, null ]&#xd;
+        },&#xd;
+        {&#xd;
+            &quot;column&quot;: &quot;duration&quot;,&#xd;
+            &quot;operator&quot;: &quot;BETWEEN&quot;,&#xd;
+            &quot;valueList&quot;: [ 1, null ]&#xd;
+        }&#xd;
+    ]&#xd;
+}</stringProp>
+                  <stringProp name="Argument.metadata">=</stringProp>
+                </elementProp>
+              </collectionProp>
+            </elementProp>
+          </HTTPSamplerProxy>
+          <hashTree/>
+          <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="API 2: stats" enabled="true">
+            <stringProp name="HTTPSampler.path">/targetManage/detail/activityEvents/stats</stringProp>
+            <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
+            <stringProp name="HTTPSampler.method">POST</stringProp>
+            <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+            <boolProp name="HTTPSampler.postBodyRaw">true</boolProp>
+            <elementProp name="HTTPsampler.Arguments" elementType="Arguments">
+              <collectionProp name="Arguments.arguments">
+                <elementProp name="" elementType="HTTPArgument">
+                  <boolProp name="HTTPArgument.always_encode">false</boolProp>
+                  <stringProp name="Argument.value">{&#xd;
+    &quot;targetId&quot;: &quot;${targetId}&quot;,&#xd;
+    &quot;tableId&quot;: &quot;ntc_agg_ipdr_l1.json&quot;,&#xd;
+    &quot;startTime&quot;: &quot;${p_startTime}&quot;,&#xd;
+    &quot;endTime&quot;: &quot;${p_endTime}&quot;,&#xd;
+    &quot;subscriberIdList&quot;: ${p_subListJson}&#xd;
+}</stringProp>
+                  <stringProp name="Argument.metadata">=</stringProp>
+                </elementProp>
+              </collectionProp>
+            </elementProp>
+          </HTTPSamplerProxy>
+          <hashTree/>
+        </hashTree>
+        <ResultCollector guiclass="ViewResultsFullVisualizer" testclass="ResultCollector" testname="View Results Tree" enabled="true">
+          <boolProp name="ResultCollector.error_logging">false</boolProp>
+          <objProp>
+            <name>saveConfig</name>
+            <value class="SampleSaveConfiguration">
+              <time>true</time>
+              <latency>true</latency>
+              <timestamp>true</timestamp>
+              <success>true</success>
+              <label>true</label>
+              <code>true</code>
+              <message>true</message>
+              <threadName>true</threadName>
+              <dataType>true</dataType>
+              <encoding>false</encoding>
+              <assertions>true</assertions>
+              <subresults>true</subresults>
+              <responseData>false</responseData>
+              <samplerData>false</samplerData>
+              <xml>false</xml>
+              <fieldNames>true</fieldNames>
+              <responseHeaders>false</responseHeaders>
+              <requestHeaders>false</requestHeaders>
+              <responseDataOnError>false</responseDataOnError>
+              <saveAssertionResultsFailureMessage>true</saveAssertionResultsFailureMessage>
+              <assertionsResultsToSave>0</assertionsResultsToSave>
+              <bytes>true</bytes>
+              <sentBytes>true</sentBytes>
+              <url>true</url>
+              <threadCounts>true</threadCounts>
+              <idleTime>true</idleTime>
+              <connectTime>true</connectTime>
+            </value>
+          </objProp>
+          <stringProp name="filename"></stringProp>
+        </ResultCollector>
+        <hashTree/>
+      </hashTree>
+    </hashTree>
+  </hashTree>
+</jmeterTestPlan>

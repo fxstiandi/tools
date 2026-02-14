@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Glowroot Trace 分析工具</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <!-- Compact Top Bar -->
+        <div class="compact-header">
+            <div class="header-left">
+                <div class="logo">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                        <path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    <h1>Glowroot Trace 分析工具</h1>
+                </div>
+                <p class="subtitle">ClickHouse数据库监控</p>
+            </div>
+            
+            <div class="header-right">
+                <div class="filter-box">
+                    <label for="minDuration">耗时 ≥</label>
+                    <input type="number" id="minDuration" value="100" min="0" step="100">
+                    <span>ms</span>
+                </div>
+                <div class="search-box">
+                    <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                        <path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    <input type="text" id="searchInput" placeholder="搜索接口、SQL...">
+                </div>
+                <!-- Export Button Moved Here -->
+                <button class="btn-secondary compact-upload-btn" id="exportBtn" style="padding: 8px 12px;">
+                    <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                        <path d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    导出
+                </button>
+                <input type="file" id="fileInput" accept=".html,.zip" multiple style="display: none;">
+                <button class="btn-primary compact-upload-btn" onclick="document.getElementById('fileInput').click()">
+                    <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                        <path d="M12 4v16m8-8H4" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                    上传
+                </button>
+                <div id="fileList" class="compact-file-list"></div>
+            </div>
+        </div>
+
+        <!-- Compact Stats Bar -->
+        <section id="statsSection" class="compact-stats-section" style="display: none;">
+            <div class="compact-stats-row">
+                <div class="compact-stat">
+                    <span class="label">总Trace:</span>
+                    <span class="value" id="totalTraces">0</span>
+                </div>
+                <div class="stat-divider"></div>
+                <div class="compact-stat">
+                    <span class="label">总查询:</span>
+                    <span class="value" id="totalQueries">0</span>
+                </div>
+                <div class="stat-divider"></div>
+                <div class="compact-stat">
+                    <span class="label">平均耗时:</span>
+                    <span class="value" id="avgDuration">0ms</span>
+                </div>
+                <div class="stat-divider"></div>
+                <div class="compact-stat slow-query">
+                    <span class="label">最慢查询:</span>
+                    <span class="value" id="maxDuration">0ms</span>
+                </div>
+            </div>
+        </section>
+
+            <!-- 数据表格 -->
+            <section id="tableSection" class="table-section" style="display: none;">
+                <!-- Table Controls removed -->
+
+                <div class="table-wrapper">
+                    <table id="dataTable">
+                        <thead>
+                            <tr id="tableHeaderRow">
+                                <th class="sortable" data-column="index" draggable="true">
+                                    #
+                                    <span class="sort-icon"></span>
+                                </th>
+                                <th class="sortable" data-column="interface" draggable="true">
+                                    接口
+                                    <span class="sort-icon"></span>
+                                </th>
+                                <th class="sortable" data-column="duration" draggable="true">
+                                    查询耗时
+                                    <span class="sort-icon"></span>
+                                </th>
+                                <th class="sortable" data-column="rows" draggable="true">
+                                    返回行数
+                                    <span class="sort-icon"></span>
+                                </th>
+                                <th data-column="sql" draggable="true">SQL语句</th>
+                                <th class="sortable" data-column="traceTime" draggable="true">
+                                    请求时间
+                                    <span class="sort-icon"></span>
+                                </th>
+                                <th class="sortable" data-column="file" draggable="true">
+                                    来源文件
+                                    <span class="sort-icon"></span>
+                                </th>
+                                <th class="sortable" data-column="tableName" draggable="true">
+                                    表名
+                                    <span class="sort-icon"></span>
+                                </th>
+                                <th class="sortable" data-column="identifierCount" draggable="true">
+                                    标识符
+                                    <span class="sort-icon"></span>
+                                </th>
+                                <th class="sortable" data-column="timeSpan" draggable="true">
+                                    时间跨度
+                                    <span class="sort-icon"></span>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody id="tableBody">
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- 空状态 -->
+            <div id="emptyState" class="empty-state">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                    <path d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <h3>没有分析结果</h3>
+                <p>请上传Glowroot trace文件开始分析</p>
+            </div>
+        </main>
+    </div>
+
+    <!-- 加载提示 -->
+    <div id="loadingOverlay" class="loading-overlay" style="display: none;">
+        <div class="loading-spinner">
+            <div class="spinner"></div>
+            <p>正在分析文件...</p>
+        </div>
+    </div>
+
+    <!-- Toast提示 -->
+    <div id="toast" class="toast"></div>
+
+    <!-- SQL Modal -->
+    <div id="sqlModal" class="sql-modal">
+        <div class="sql-modal-content">
+            <button class="sql-modal-close" onclick="closeSqlModal()">×</button>
+            <pre id="sqlModalContent"></pre>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>

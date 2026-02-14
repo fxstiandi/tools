@@ -1,0 +1,2616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MapProxy Seed Configuration Generator - Fixed</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            overflow: hidden;
+            letter-spacing: -0.02em;
+        }
+
+        .container {
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            background: white;
+            box-shadow: 0 0 50px rgba(0, 0, 0, 0.3);
+        }
+
+        .header {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            padding: 18px 20px;
+            text-align: center;
+            flex-shrink: 0;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(45deg, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0) 100%);
+            pointer-events: none;
+        }
+
+        .header h1 {
+            font-size: 1.8em;
+            margin-bottom: 5px;
+            font-weight: 300;
+        }
+
+        .header p {
+            font-size: 0.9em;
+            opacity: 0.9;
+            margin: 0;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 350px 1fr 500px;
+            width: 100%;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .sidebar {
+            background: linear-gradient(180deg, #f8f9fa 0%, #e9ecef 100%);
+            padding: 25px;
+            border-right: 1px solid #dee2e6;
+            overflow-y: auto;
+            height: 100%;
+            width: 350px;
+            box-shadow: inset 5px 0 15px rgba(0,0,0,0.05);
+            box-sizing: border-box;
+        }
+
+        .sidebar::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .sidebar::-webkit-scrollbar-track {
+            background: #f1f3f4;
+            border-radius: 4px;
+        }
+
+        .sidebar::-webkit-scrollbar-thumb {
+            background: #c1c8cd;
+            border-radius: 4px;
+            transition: background 0.3s ease;
+        }
+
+        .sidebar::-webkit-scrollbar-thumb:hover {
+            background: #a8b1ba;
+        }
+
+        .map-container {
+            position: relative;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+        }
+
+        #map {
+            flex: 1;
+            min-height: 400px;
+            border-radius: 12px;
+            box-shadow: 0 8px 32px rgba(31, 38, 135, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            backdrop-filter: blur(4px);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .preview-panel {
+            background: linear-gradient(180deg, #f8f9fa 0%, #e9ecef 100%);
+            padding: 20px;
+            border-left: 1px solid #dee2e6;
+            overflow-y: auto;
+            height: 100%;
+            width: 500px;
+            box-shadow: inset -5px 0 15px rgba(0,0,0,0.05);
+            box-sizing: border-box;
+        }
+
+        .preview-panel::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .preview-panel::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 4px;
+        }
+
+        .preview-panel::-webkit-scrollbar-thumb {
+            background: #c1c1c1;
+            border-radius: 4px;
+            transition: background 0.3s ease;
+        }
+
+        .preview-panel::-webkit-scrollbar-thumb:hover {
+            background: #a8b1ba;
+        }
+
+        .preview-section {
+            margin-bottom: 20px;
+            padding: 15px;
+            background: white;
+            border-radius: 8px;
+            border: 1px solid #dee2e6;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+
+        .preview-section h3 {
+            margin: 0 0 15px 0;
+            color: #495057;
+            font-size: 1.1em;
+            font-weight: 600;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #e9ecef;
+        }
+
+        .preview-content {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 6px;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            font-size: 0.85em;
+            height: calc(100vh - 200px);
+            min-height: 400px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            line-height: 1.4;
+            border: 1px solid #e9ecef;
+        }
+
+        .preview-content::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .preview-content::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 3px;
+        }
+
+        .preview-content::-webkit-scrollbar-thumb {
+            background: #c1c1c1;
+            border-radius: 3px;
+        }
+
+        /* Reference line labels styling */
+        .lat-label, .lng-label, .equator-label, .prime-meridian-label {
+            background: rgba(0, 0, 0, 0.8) !important;
+            color: white !important;
+            border: none !important;
+            border-radius: 3px !important;
+            font-size: 11px !important;
+            font-weight: bold !important;
+            padding: 2px 6px !important;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3) !important;
+        }
+
+        .equator-label, .prime-meridian-label {
+            background: rgba(255, 193, 7, 0.9) !important;
+            color: #000 !important;
+            font-size: 12px !important;
+            font-weight: bold !important;
+        }
+
+        #map::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(45deg, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0) 100%);
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .section {
+            margin-bottom: 30px;
+            position: relative;
+        }
+
+        .section::after {
+            content: '';
+            position: absolute;
+            bottom: -15px;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, rgba(79, 172, 254, 0.3) 0%, rgba(79, 172, 254, 0) 100%);
+        }
+
+        .section:last-child::after {
+            display: none;
+        }
+
+        .section h3 {
+            color: #2c3e50;
+            margin-bottom: 18px;
+            font-size: 1.25em;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 600;
+            position: relative;
+            padding-bottom: 8px;
+        }
+
+        .section h3::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 40px;
+            height: 3px;
+            background: linear-gradient(90deg, #4facfe 0%, #00f2fe 100%);
+            border-radius: 2px;
+        }
+
+        .tile-source-dropdown {
+            width: 100%;
+            padding: 14px 16px;
+            border: 2px solid #e9ecef;
+            border-radius: 12px;
+            background: white;
+            font-size: 1em;
+            font-family: inherit;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            margin-bottom: 15px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+            position: relative;
+            appearance: none;
+            background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6,9 12,15 18,9'%3e%3c/polyline%3e%3c/svg%3e");
+            background-repeat: no-repeat;
+            background-position: right 12px center;
+            background-size: 20px;
+            padding-right: 45px;
+        }
+
+        .tile-source-dropdown:focus {
+            outline: none;
+            border-color: #4facfe;
+            box-shadow: 0 0 0 4px rgba(79, 172, 254, 0.15), 0 4px 12px rgba(79, 172, 254, 0.2);
+            transform: translateY(-1px);
+        }
+
+        .tile-source-dropdown:hover {
+            border-color: #4facfe;
+            box-shadow: 0 4px 12px rgba(79, 172, 254, 0.15);
+            transform: translateY(-1px);
+        }
+
+        .tile-source-info {
+            margin-top: 12px;
+            padding: 14px 16px;
+            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+            border-radius: 10px;
+            font-size: 0.9em;
+            color: #495057;
+            border-left: 4px solid #4facfe;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+            line-height: 1.5;
+            transition: all 0.3s ease;
+        }
+
+        .tile-source-info:hover {
+            box-shadow: 0 4px 12px rgba(79, 172, 254, 0.1);
+            transform: translateY(-1px);
+        }
+
+        .custom-url {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #e9ecef;
+            border-radius: 12px;
+            margin-top: 12px;
+            font-family: 'SF Mono', 'Monaco', 'Inconsolata', 'Roboto Mono', monospace;
+            font-size: 0.9em;
+            background: white;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+        }
+
+        .custom-url:focus {
+            outline: none;
+            border-color: #4facfe;
+            box-shadow: 0 0 0 3px rgba(79, 172, 254, 0.15), 0 4px 8px rgba(79, 172, 254, 0.2);
+            transform: translateY(-1px);
+        }
+
+        .custom-url:hover {
+            border-color: #4facfe;
+            box-shadow: 0 4px 8px rgba(79, 172, 254, 0.1);
+        }
+
+        // Region styles
+        .region-item {
+            padding: 12px 15px;
+            margin-bottom: 10px;
+            border: 2px solid #e9ecef;
+            border-radius: 10px;
+            background: white;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .region-item:hover {
+            border-color: #4facfe;
+            box-shadow: 0 4px 12px rgba(79, 172, 254, 0.15);
+            transform: translateY(-1px);
+        }
+
+        .global-region {
+            border-left: 4px solid #28a745;
+            background: linear-gradient(135deg, #f8fff9 0%, #ffffff 100%);
+        }
+
+        .global-region:hover {
+            border-left-color: #218838;
+        }
+
+        .region-content {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .region-name {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 1em;
+        }
+
+        .region-type {
+            font-size: 0.85em;
+            color: #6c757d;
+            font-weight: normal;
+        }
+
+        .region-controls {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .region-controls label {
+            font-size: 0.9em;
+            color: #495057;
+            font-weight: 500;
+            white-space: nowrap;
+        }
+
+        .region-zoom-input {
+            width: 80px;
+            padding: 6px 8px;
+            border: 2px solid #e9ecef;
+            border-radius: 6px;
+            font-size: 0.9em;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        .region-zoom-input:focus {
+            outline: none;
+            border-color: #4facfe;
+            box-shadow: 0 0 0 3px rgba(79, 172, 254, 0.15);
+        }
+
+        .region-zoom-input:hover {
+            border-color: #4facfe;
+        }
+
+        // Removed zoom controls section - now integrated with custom regions
+
+        .action-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 30px;
+        }
+
+        .btn {
+            padding: 14px 24px;
+            border: none;
+            border-radius: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            font-size: 1em;
+            position: relative;
+            overflow: hidden;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        .btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+            transition: left 0.6s ease;
+        }
+
+        .btn:hover::before {
+            left: 100%;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(79, 172, 254, 0.4);
+            background: linear-gradient(135deg, #3d8bfd 0%, #00d4fe 100%);
+        }
+
+        .btn-primary:active {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 15px rgba(79, 172, 254, 0.4);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, #6c757d 0%, #5a6268 100%);
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: linear-gradient(135deg, #5a6268 0%, #495057 100%);
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(108, 117, 125, 0.3);
+        }
+
+        .btn-secondary:active {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 15px rgba(108, 117, 125, 0.3);
+        }
+
+        // Removed drawing control button styles - no longer needed
+
+        .custom-regions-container {
+            max-height: 150px;
+            overflow-y: auto;
+            background: white;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            padding: 10px;
+        }
+
+        .custom-region-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 10px;
+            margin-bottom: 6px;
+            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+            border-radius: 6px;
+            border-left: 3px solid #28a745;
+            font-size: 0.9em;
+            transition: all 0.3s ease;
+        }
+
+        .custom-region-item:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .custom-region-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .custom-region-name {
+            font-weight: 600;
+            color: #495057;
+        }
+
+        .custom-region-bbox {
+            font-size: 0.8em;
+            color: #6c757d;
+            font-family: monospace;
+        }
+
+        .remove-region-btn {
+            background: #dc3545;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            padding: 4px 8px;
+            font-size: 0.8em;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .remove-region-btn:hover {
+            background: #c82333;
+            transform: scale(1.05);
+        }
+
+        kbd {
+            background: #f1f3f4;
+            border: 1px solid #dadce0;
+            border-radius: 4px;
+            padding: 2px 6px;
+            font-family: monospace;
+            font-size: 0.85em;
+            color: #5f6368;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+        }
+
+        .custom-region-form {
+            margin-bottom: 15px;
+        }
+
+        .form-row {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 8px;
+        }
+
+        .custom-region-input {
+            flex: 1;
+            padding: 10px 12px;
+            border: 2px solid #e9ecef;
+            border-radius: 10px;
+            font-size: 0.95em;
+            font-family: inherit;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            background: white;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+        }
+
+        .custom-region-input:focus {
+            outline: none;
+            border-color: #4facfe;
+            box-shadow: 0 0 0 3px rgba(79, 172, 254, 0.15), 0 4px 8px rgba(79, 172, 254, 0.2);
+            transform: translateY(-1px);
+        }
+
+        .custom-region-input:hover {
+            border-color: #4facfe;
+            box-shadow: 0 4px 8px rgba(79, 172, 254, 0.1);
+        }
+
+        .custom-region-zoom {
+            width: 100px;
+            padding: 10px 12px;
+            border: 2px solid #e9ecef;
+            border-radius: 10px;
+            font-size: 0.95em;
+            font-family: inherit;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            background: white;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+            text-align: center;
+        }
+
+        .custom-region-zoom:focus {
+            outline: none;
+            border-color: #4facfe;
+            box-shadow: 0 0 0 3px rgba(79, 172, 254, 0.15), 0 4px 8px rgba(79, 172, 254, 0.2);
+            transform: translateY(-1px);
+        }
+
+        .custom-region-zoom:hover {
+            border-color: #4facfe;
+            box-shadow: 0 4px 8px rgba(79, 172, 254, 0.1);
+        }
+
+        .form-hint {
+            font-size: 0.85em;
+            color: #6c757d;
+            font-style: italic;
+            padding: 0 5px;
+        }
+
+        .pending-region {
+            margin-top: 10px;
+            padding: 12px;
+            background: linear-gradient(135deg, #fff3cd 0%, #ffeaa7 100%);
+            border: 2px solid #ffc107;
+            border-radius: 10px;
+            display: none;
+        }
+
+        .pending-region.show {
+            display: block;
+        }
+
+        .pending-region-title {
+            font-weight: 600;
+            color: #856404;
+            margin-bottom: 8px;
+        }
+
+        .pending-region-info {
+            font-size: 0.9em;
+            color: #856404;
+            margin-bottom: 10px;
+        }
+
+        .pending-region-buttons {
+            display: flex;
+            gap: 8px;
+        }
+
+        .btn-save, .btn-cancel {
+            padding: 6px 12px;
+            border: none;
+            border-radius: 6px;
+            font-size: 0.85em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .btn-save {
+            background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+            color: white;
+        }
+
+        .btn-save:hover {
+            background: linear-gradient(135deg, #218838 0%, #1ea085 100%);
+            transform: translateY(-1px);
+        }
+
+        .btn-cancel {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-cancel:hover {
+            background: #5a6268;
+            transform: translateY(-1px);
+        }
+
+        .status-message {
+            position: fixed;
+            bottom: 25px;
+            right: 25px;
+            padding: 16px 24px;
+            border-radius: 12px;
+            color: white;
+            font-weight: 600;
+            z-index: 2000;
+            transform: translateY(100px) scale(0.9);
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.2);
+            backdrop-filter: blur(10px);
+            max-width: 350px;
+            font-size: 0.95em;
+            line-height: 1.4;
+        }
+
+        .status-message.show {
+            transform: translateY(0) scale(1);
+        }
+
+        .status-message.success {
+            background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+            border-left: 4px solid #1e7e34;
+        }
+
+        .status-message.error {
+            background: linear-gradient(135deg, #dc3545 0%, #f86c6b 100%);
+            border-left: 4px solid #bd2130;
+        }
+
+        .status-message.info {
+            background: linear-gradient(135deg, #17a2b8 0%, #20c997 100%);
+            border-left: 4px solid #117a8b;
+        }
+
+        /* Coordinate labels styling */
+        .coordinate-label {
+            background: transparent !important;
+            border: none !important;
+        }
+
+        .coord-marker {
+            background: rgba(0, 0, 0, 0.8) !important;
+            color: white !important;
+            font-size: 10px !important;
+            font-weight: bold !important;
+            padding: 2px 4px !important;
+            border-radius: 3px !important;
+            white-space: nowrap !important;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace !important;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3) !important;
+            border: 1px solid rgba(255, 255, 255, 0.3) !important;
+        }
+
+
+        @media (max-width: 1600px) {
+            .main-content {
+                grid-template-columns: 320px 1fr 450px;
+            }
+        }
+
+        @media (max-width: 1400px) {
+            .main-content {
+                grid-template-columns: 300px 1fr 400px;
+            }
+        }
+
+        @media (max-width: 1200px) {
+            .main-content {
+                grid-template-columns: 320px 1fr;
+            }
+            .preview-panel {
+                display: none;
+            }
+        }
+
+        @media (max-width: 900px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+
+            .sidebar {
+                max-height: 200px;
+                border-right: none;
+                border-bottom: 1px solid #e9ecef;
+            }
+
+            .map-container {
+                min-height: 400px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1>🗺️ MapProxy Seed Configuration Generator</h1>
+            <p>Generate seed configuration files for MapProxy with custom regions and zoom levels</p>
+        </header>
+
+        <main class="main-content">
+            <aside class="sidebar">
+                <section class="section">
+                    <h3>📡 Tile Source</h3>
+                    <select class="tile-source-dropdown" id="tileSourceDropdown">
+                        <optgroup label="🌟 CartoDB (Recommended)">
+                            <option value="carto_voyager" selected>CartoDB Voyager</option>
+                            <option value="carto_positron">CartoDB Positron (Light)</option>
+                            <option value="carto_darkmatter">CartoDB Dark Matter</option>
+                        </optgroup>
+                        <optgroup label="🗺️ OpenStreetMap">
+                            <option value="openstreetmap">OpenStreetMap Standard</option>
+                            <option value="openstreetmap_de">OpenStreetMap DE</option>
+                        </optgroup>
+                        <optgroup label="🏔️ Topographic">
+                            <option value="opentopomap">OpenTopoMap</option>
+                            <option value="google_terrain">Google Terrain</option>
+                            <option value="esri_topographic">Esri Topographic</option>
+                            <option value="esri_terrain">Esri Terrain</option>
+                            <option value="stamen_terrain">Stamen Terrain</option>
+                        </optgroup>
+                        <optgroup label="🛰️ Satellite & Aerial">
+                            <option value="google_satellite">Google Satellite</option>
+                            <option value="google_hybrid">Google Hybrid</option>
+                            <option value="esri_worldimagery">Esri World Imagery</option>
+                        </optgroup>
+                        <optgroup label="🚗 Street Maps">
+                            <option value="google_streets">Google Streets</option>
+                            <option value="esri_streetmap">Esri Street Map</option>
+                        </optgroup>
+                        <optgroup label="🎨 Stylish Maps">
+                            <option value="stamen_toner">Stamen Toner</option>
+                            <option value="stamen_watercolor">Stamen Watercolor</option>
+                            <option value="wikimedia">Wikimedia Maps</option>
+                        </optgroup>
+                        <optgroup label="⚙️ Custom">
+                            <option value="custom">Custom URL...</option>
+                        </optgroup>
+                    </select>
+                    <div class="tile-source-info" id="tileSourceInfo">
+                        <strong>CartoDB Voyager</strong> - Free, recommended tiles with good global coverage and excellent styling.
+                    </div>
+                    <input type="text" class="custom-url" id="customUrl" placeholder="Custom URL: use %(z)s, %(x)s, %(y)s" style="display: none;">
+                </section>
+
+                <section class="section">
+                    <h3>🌍 Regions</h3>
+
+                    <!-- Global Region -->
+                    <div class="region-item global-region" data-region="global">
+                        <div class="region-content">
+                            <div class="region-name">
+                                🌍 <strong>Global</strong>
+                            </div>
+                            <div class="region-controls">
+                                <label>Max zoom:</label>
+                                <input type="number" id="globalZoom" min="1" max="20" value="8" class="region-zoom-input">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Custom Regions -->
+                    <div style="margin-top: 15px;">
+                        <h4 style="font-size: 1em; margin-bottom: 10px; color: #495057;">✏️ Custom Regions</h4>
+
+                        <div class="custom-region-form">
+                            <div class="form-row">
+                                <input type="text" id="customRegionName" placeholder="Region name (e.g., Mali, Beijing)" class="custom-region-input">
+                                <input type="number" id="customRegionZoom" placeholder="Max zoom" min="1" max="20" value="18" class="custom-region-zoom">
+                            </div>
+                            <div class="form-hint">
+                                Draw a rectangle on the map, then enter a name and max zoom level above
+                            </div>
+                        </div>
+
+                        <div id="pendingRegion" class="pending-region">
+                            <div class="pending-region-title">🔶 New Region Ready</div>
+                            <div class="pending-region-info" id="pendingRegionInfo">
+                                Region drawn: Enter a name and max zoom to save
+                            </div>
+                            <div class="pending-region-buttons">
+                                <button class="btn-save" onclick="savePendingRegion()">Save Region</button>
+                                <button class="btn-cancel" onclick="cancelPendingRegion()">Cancel</button>
+                            </div>
+                        </div>
+
+                        <div id="customRegionsList" style="margin-top: 15px; display: none;">
+                            <div id="customRegionsContainer" class="custom-regions-container">
+                                <!-- Custom regions will be listed here -->
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <div class="action-buttons">
+                    <button class="btn btn-primary" onclick="generateConfig()">Generate</button>
+                    <button class="btn btn-secondary" onclick="resetForm()">Reset</button>
+                </div>
+
+                          </aside>
+
+            <div class="map-container">
+                <div id="map"></div>
+            </div>
+
+            <aside class="preview-panel">
+                <div class="preview-section">
+                    <h3>📋 Configuration Preview</h3>
+                    <div class="preview-content" id="previewContent"></div>
+                </div>
+            </aside>
+        </main>
+    </div>
+
+    <div class="status-message" id="statusMessage"></div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
+    <script>
+        // Map configuration - FIXED VERSION
+        let map = null;
+        let currentTileLayer = null;
+        let selectedTileSource = 'carto_voyager';
+        let selectedRegions = ['global']; // Global selected by default
+
+        // Custom region drawing variables
+        let customRegions = [];
+        let customRegionCounter = 1;
+        let drawnItems = null;
+        let drawControl = null;
+        let pendingRegionLayer = null;
+
+        // Tile source configurations
+        const TILE_SOURCES = {
+            carto_voyager: {
+                url: 'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
+                attribution: '© OpenStreetMap contributors © CARTO',
+                name: 'CartoDB Voyager',
+                category: 'CartoDB'
+            },
+            carto_positron: {
+                url: 'https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png',
+                attribution: '© OpenStreetMap contributors © CARTO',
+                name: 'CartoDB Positron',
+                category: 'CartoDB'
+            },
+            carto_darkmatter: {
+                url: 'https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png',
+                attribution: '© OpenStreetMap contributors © CARTO',
+                name: 'CartoDB Dark Matter',
+                category: 'CartoDB'
+            },
+            openstreetmap: {
+                url: 'https://a.tile.openstreetmap.org/{z}/{x}/{y}.png',
+                attribution: '© OpenStreetMap contributors',
+                name: 'OpenStreetMap',
+                category: 'OpenStreetMap'
+            },
+            openstreetmap_de: {
+                url: 'https://a.tile.openstreetmap.de/tiles/osmde/{z}/{x}/{y}.png',
+                attribution: '© OpenStreetMap contributors',
+                name: 'OpenStreetMap DE',
+                category: 'OpenStreetMap'
+            },
+            opentopomap: {
+                url: 'https://a.tile.opentopomap.org/{z}/{x}/{y}.png',
+                attribution: 'Map data: © OpenStreetMap contributors, SRTM | Map style: © OpenTopoMap (CC-BY-SA)',
+                name: 'OpenTopoMap',
+                category: 'Topographic'
+            },
+            google_satellite: {
+                url: 'https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}',
+                attribution: '© Google',
+                name: 'Google Satellite',
+                category: 'Google'
+            },
+            google_streets: {
+                url: 'https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
+                attribution: '© Google',
+                name: 'Google Streets',
+                category: 'Google'
+            },
+            google_terrain: {
+                url: 'https://mt1.google.com/vt/lyrs=p&x={x}&y={y}&z={z}',
+                attribution: '© Google',
+                name: 'Google Terrain',
+                category: 'Google'
+            },
+            google_hybrid: {
+                url: 'https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}',
+                attribution: '© Google',
+                name: 'Google Hybrid',
+                category: 'Google'
+            },
+            esri_worldimagery: {
+                url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+                attribution: '© Esri',
+                name: 'Esri World Imagery',
+                category: 'Esri'
+            },
+            esri_streetmap: {
+                url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+                attribution: '© Esri',
+                name: 'Esri Street Map',
+                category: 'Esri'
+            },
+            esri_topographic: {
+                url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
+                attribution: '© Esri',
+                name: 'Esri Topographic',
+                category: 'Esri'
+            },
+            esri_terrain: {
+                url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Terrain_Base/MapServer/tile/{z}/{y}/{x}',
+                attribution: '© Esri',
+                name: 'Esri Terrain',
+                category: 'Esri'
+            },
+            wikimedia: {
+                url: 'https://maps.wikimedia.org/osm-intl/{z}/{x}/{y}.png',
+                attribution: '© OpenStreetMap contributors',
+                name: 'Wikimedia Maps',
+                category: 'Other'
+            },
+            stamen_toner: {
+                url: 'https://stamen-tiles-{s}.a.ssl.fastly.net/toner/{z}/{x}/{y}.png',
+                attribution: 'Map tiles by Stamen Design, CC BY 3.0',
+                name: 'Stamen Toner',
+                category: 'Stamen'
+            },
+            stamen_terrain: {
+                url: 'https://stamen-tiles-{s}.a.ssl.fastly.net/terrain/{z}/{x}/{y}.png',
+                attribution: 'Map tiles by Stamen Design, CC BY 3.0',
+                name: 'Stamen Terrain',
+                category: 'Stamen'
+            },
+            stamen_watercolor: {
+                url: 'https://stamen-tiles-{s}.a.ssl.fastly.net/watercolor/{z}/{x}/{y}.jpg',
+                attribution: 'Map tiles by Stamen Design, CC BY 3.0',
+                name: 'Stamen Watercolor',
+                category: 'Stamen'
+            },
+            custom: {
+                url: null,
+                attribution: 'Custom tile source',
+                name: 'Custom URL',
+                category: 'Custom'
+            }
+        };
+
+        // Tile source descriptions
+        const TILE_SOURCE_DESCRIPTIONS = {
+            'carto_voyager': 'CartoDB Voyager - Free, recommended tiles with good global coverage and excellent styling.',
+            'carto_positron': 'CartoDB Positron - Clean, light-colored tiles perfect for data visualization.',
+            'carto_darkmatter': 'CartoDB Dark Matter - Dark theme tiles suitable for dashboards and night viewing.',
+            'openstreetmap': 'OpenStreetMap Standard - Community-driven open-source maps worldwide.',
+            'openstreetmap_de': 'OpenStreetMap DE - German-specific OpenStreetMap style with detailed local data.',
+            'opentopomap': 'OpenTopoMap - Topographic maps with contour lines and elevation data.',
+            'google_satellite': 'Google Satellite - High-resolution satellite imagery worldwide.',
+            'google_streets': 'Google Streets - Detailed street maps with points of interest.',
+            'google_terrain': 'Google Terrain - Terrain maps showing elevation and natural features.',
+            'google_hybrid': 'Google Hybrid - Satellite imagery overlaid with street and place names.',
+            'esri_worldimagery': 'Esri World Imagery - High-quality satellite and aerial imagery.',
+            'esri_streetmap': 'Esri Street Map - Comprehensive street-level mapping with detailed transportation networks.',
+            'esri_topographic': 'Esri Topographic - Professional topographic maps with terrain features.',
+            'esri_terrain': 'Esri Terrain - Base terrain maps with shaded relief.',
+            'wikimedia': 'Wikimedia Maps - Clean, minimal maps optimized for Wikipedia.',
+            'stamen_toner': 'Stamen Toner - High-contrast black and white maps perfect for data overlays.',
+            'stamen_terrain': 'Stamen Terrain - Beautiful terrain maps with hill shading and vegetation.',
+            'stamen_watercolor': 'Stamen Watercolor - Artistic watercolor-style maps.',
+            'custom': 'Custom URL - Use your own tile server with %(z)s, %(x)s, %(y)s placeholders.'
+        };
+
+        // Regions data (WGS84 coordinates - MapProxy will convert to GLOBAL_MERCATOR)
+        const regions = {
+            "global": { name: "Global", bbox: [-180, -90, 180, 90], max_zoom: null, fixed: true }
+        };
+
+        // Initialize map
+        function initMap() {
+            try {
+                console.log('Initializing map...');
+                map = L.map('map').setView([20, 0], 2);
+
+                // Start with CartoDB Voyager
+                switchToTileSource('carto_voyager');
+
+                // Global region doesn't need to be displayed as a rectangle
+                // It's always enabled by default and covers the entire world
+
+                // Add latitude and longitude reference lines
+                addReferenceLines(map);
+
+                // Initialize drawing tools automatically
+                initializeDrawing();
+
+                console.log('Map initialized successfully');
+                return true;
+            } catch (error) {
+                console.error('Error initializing map:', error);
+                showStatus('Error loading map: ' + error.message, 'error');
+                return false;
+            }
+        }
+
+        // Switch tile source - FIXED FUNCTION
+        function switchToTileSource(sourceKey) {
+            console.log('Switching to tile source:', sourceKey);
+
+            const sourceConfig = TILE_SOURCES[sourceKey];
+            if (!sourceConfig) {
+                console.error('Unknown tile source:', sourceKey);
+                return;
+            }
+
+            let tileUrl = sourceConfig.url;
+            let attribution = sourceConfig.attribution;
+
+            // Handle custom URL
+            if (sourceKey === 'custom') {
+                const customUrlInput = document.getElementById('customUrl');
+                tileUrl = customUrlInput.value || 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+                attribution = 'Custom tile source';
+            }
+
+            console.log('Using tile URL:', tileUrl);
+
+            // Remove current tile layer
+            if (currentTileLayer && map) {
+                map.removeLayer(currentTileLayer);
+                currentTileLayer = null;
+            }
+
+            // Add new tile layer
+            if (map && tileUrl) {
+                try {
+                    currentTileLayer = L.tileLayer(tileUrl, {
+                        attribution: attribution,
+                        maxZoom: 18
+                    }).addTo(map);
+                    console.log('Tile layer switched successfully to:', sourceKey);
+                    showStatus('Switched to: ' + sourceKey.replace('_', ' ').replace(/\b\w/g, c => c.toUpperCase()), 'success');
+                } catch (error) {
+                    console.error('Error adding tile layer:', error);
+                    showStatus('Error loading tile layer: ' + error.message, 'error');
+                }
+            }
+        }
+
+        // Load regions - Global is always selected, no need to load into grid
+        function loadRegions() {
+            // Global is always selected by default
+            // No predefined regions grid needed
+            console.log('Global region selected by default');
+        }
+
+        // Add latitude and longitude reference lines to the map
+        function addReferenceLines(map) {
+            // Create a layer group for reference lines
+            const referenceLines = L.layerGroup();
+
+            // Add major latitude lines (every 30 degrees)
+            const majorLatitudes = [-60, -30, 0, 30, 60];
+            majorLatitudes.forEach(lat => {
+                const line = L.polyline([
+                    [lat, -180],
+                    [lat, 180]
+                ], {
+                    color: '#007bff',
+                    weight: 1,
+                    opacity: 0.6,
+                    dashArray: '8, 4'
+                }).addTo(referenceLines);
+
+                // Add label for latitude line
+                L.tooltip({
+                    permanent: true,
+                    direction: 'center',
+                    className: 'lat-label'
+                })
+                .setLatLng([lat, 0])
+                .setContent(`${Math.abs(lat)}°`)
+                .addTo(map);
+            });
+
+            // Add major longitude lines (every 60 degrees)
+            const majorLongitudes = [-120, -60, 0, 60, 120];
+            majorLongitudes.forEach(lng => {
+                const line = L.polyline([
+                    [-90, lng],
+                    [90, lng]
+                ], {
+                    color: '#dc3545',
+                    weight: 1,
+                    opacity: 0.6,
+                    dashArray: '8, 4'
+                }).addTo(referenceLines);
+
+                // Add label for longitude line
+                const lngDisplay = lng === 0 ? '0°' : `${Math.abs(lng)}°${lng > 0 ? 'E' : 'W'}`;
+                L.tooltip({
+                    permanent: true,
+                    direction: 'center',
+                    className: 'lng-label'
+                })
+                .setLatLng([0, lng])
+                .setContent(lngDisplay)
+                .addTo(map);
+            });
+
+            // Add equator (0° latitude) - more prominent
+            const equatorLine = L.polyline([
+                [0, -180],
+                [0, 180]
+            ], {
+                color: '#ffc107',
+                weight: 2,
+                opacity: 0.8,
+                dashArray: '12, 6'
+            }).addTo(referenceLines);
+
+            // Add equator label
+            L.tooltip({
+                permanent: true,
+                direction: 'center',
+                className: 'equator-label'
+            })
+            .setLatLng([0, 90])
+            .setContent('Equator 0°')
+            .addTo(map);
+
+            // Add prime meridian (0° longitude) - more prominent
+            const primeMeridianLine = L.polyline([
+                [-90, 0],
+                [90, 0]
+            ], {
+                color: '#ffc107',
+                weight: 2,
+                opacity: 0.8,
+                dashArray: '12, 6'
+            }).addTo(referenceLines);
+
+            // Add prime meridian label
+            L.tooltip({
+                permanent: true,
+                direction: 'center',
+                className: 'prime-meridian-label'
+            })
+            .setLatLng([45, 0])
+            .setContent('Prime Meridian 0°')
+            .addTo(map);
+
+            // Add reference lines to map
+            referenceLines.addTo(map);
+
+            // Store reference for potential toggle
+            window.mapReferenceLines = referenceLines;
+
+            console.log('Reference lines added to map');
+        }
+
+        // Region selection functions removed - only Global is available
+
+        // Initialize tile source dropdown listener
+        function initTileSourceListeners() {
+            try {
+                const dropdown = document.getElementById('tileSourceDropdown');
+                const infoDiv = document.getElementById('tileSourceInfo');
+                const customUrlInput = document.getElementById('customUrl');
+
+                if (!dropdown) {
+                    console.error('Tile source dropdown not found');
+                    return;
+                }
+
+                dropdown.addEventListener('change', function() {
+                    try {
+                        const selectedValue = this.value;
+                        console.log('Tile source changed to:', selectedValue);
+
+                        selectedTileSource = selectedValue;
+
+                        // Update info text
+                        const sourceConfig = TILE_SOURCES[selectedValue];
+                        const description = TILE_SOURCE_DESCRIPTIONS[selectedValue];
+
+                        if (sourceConfig && description && infoDiv) {
+                            infoDiv.innerHTML = `<strong>${sourceConfig.name}</strong> - ${description}`;
+                        }
+
+                        // Handle custom URL visibility
+                        if (selectedValue === 'custom' && customUrlInput) {
+                            customUrlInput.style.display = 'block';
+                            customUrlInput.focus();
+                        } else if (customUrlInput) {
+                            customUrlInput.style.display = 'none';
+                        }
+
+                        // Switch the actual map tiles
+                        switchToTileSource(selectedTileSource);
+
+                        // Update configuration preview
+                        updateConfigPreview();
+                    } catch (error) {
+                        console.error('Error in tile source change handler:', error);
+                        showStatus('Error switching tile source', 'error');
+                    }
+                });
+
+                // Handle custom URL input
+                if (customUrlInput) {
+                    customUrlInput.addEventListener('input', function() {
+                        try {
+                            if (selectedTileSource === 'custom') {
+                                switchToTileSource('custom');
+                            }
+                        } catch (error) {
+                            console.error('Error in custom URL input handler:', error);
+                        }
+                    });
+                }
+            } catch (error) {
+                console.error('Error initializing tile source listeners:', error);
+            }
+        }
+
+        // Generate configuration
+        function generateConfig() {
+            // Get max zoom level from settings
+
+            // Get current tile URL
+            let tileUrl;
+            if (selectedTileSource === 'custom') {
+                tileUrl = document.getElementById('customUrl').value;
+                if (!tileUrl || !tileUrl.includes('%(z)s') || !tileUrl.includes('%(x)s') || !tileUrl.includes('%(y)s')) {
+                    showStatus('Custom URL must contain %(z)s, %(x)s, and %(y)s placeholders', 'error');
+                    return;
+                }
+            } else {
+                tileUrl = TILE_SOURCES[selectedTileSource].url;
+                // Convert URL to MapProxy format
+                tileUrl = convertToMapProxyUrl(tileUrl);
+            }
+
+            // Generate MapProxy configuration
+            const config = {
+                services: {
+                    demo: {},
+                    kml: {},
+                    wmts: {},
+                    wms: {
+                        md: {
+                            title: "MapProxy WMS Proxy",
+                            abstract: "MapProxy WMS Proxy"
+                        }
+                    },
+                    tms: {
+                        origin: "nw",
+                        use_grid_names: false
+                    }
+                },
+                layers: [{
+                    name: "gm_layer",
+                    title: "Map tiles",
+                    sources: ["gm_cache"]
+                }],
+                caches: {
+                    gm_cache: {
+                        sources: ["gm"],
+                        grids: ["gm_grid"],
+                        cache: {
+                            type: "file",
+                            directory_layout: "tms",
+                            directory: "../cache"
+                        }
+                    }
+                },
+                sources: {
+                    gm: {
+                        type: "tile",
+                        grid: "gm_grid",
+                        url: tileUrl
+                    }
+                },
+                grids: {
+                    gm_grid: {
+                        base: "GLOBAL_MERCATOR",
+                        origin: "nw"
+                    }
+                },
+                globals: {}
+            };
+
+            // Generate seed configuration
+            const seedConfig = {
+                coverages: {},
+                seeds: {}
+            };
+
+            // Add coverages
+            selectedRegions.forEach(regionKey => {
+                const region = regions[regionKey];
+                seedConfig.coverages[regionKey] = {
+                    bbox: region.bbox,
+                    srs: "EPSG:4326"
+                };
+            });
+
+            // Create seed tasks
+            selectedRegions.forEach(coverage => {
+                const coverageMaxZoom = coverage === 'global' ? parseInt(document.getElementById('globalZoom').value) : regions[coverage]?.max_zoom;
+
+                seedConfig.seeds[coverage + '_seed'] = {
+                    caches: ["gm_cache"],
+                    coverages: [coverage],
+                    grids: ["gm_grid"],
+                    levels: {
+                        from: 0,
+                        to: coverageMaxZoom
+                    }
+                };
+            });
+
+            // Show preview
+            const previewSection = document.getElementById('previewSection');
+            const previewContent = document.getElementById('previewContent');
+            previewSection.classList.add('show');
+            previewContent.textContent = `MapProxy Configuration:\n${JSON.stringify(config, null, 2)}\n\nSeed Configuration:\n${JSON.stringify(seedConfig, null, 2)}`;
+
+            // Download files
+            downloadFile('mapproxy.yaml', jsyaml.dump(config));
+            downloadFile('seed.yaml', jsyaml.dump(seedConfig));
+
+            showStatus('Configuration files generated successfully!', 'success');
+        }
+
+        // Download file
+        function downloadFile(filename, content) {
+            const blob = new Blob([content], { type: 'text/yaml' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        // Reset form
+        function resetForm() {
+            // Reset selected regions array (not a Set)
+            selectedRegions = ['global'];
+
+            // Reset tile source selection
+            const dropdown = document.getElementById('tileSourceDropdown');
+            if (dropdown) {
+                dropdown.value = 'carto_voyager';
+                // Trigger change event to update UI
+                dropdown.dispatchEvent(new Event('change'));
+            }
+
+            // Reset Global zoom
+            const globalZoomInput = document.getElementById('globalZoom');
+            if (globalZoomInput) {
+                globalZoomInput.value = 8;
+            }
+
+            // Reset custom URL input
+            const customUrlInput = document.getElementById('customUrl');
+            if (customUrlInput) {
+                customUrlInput.style.display = 'none';
+                customUrlInput.value = '';
+            }
+
+            selectedTileSource = 'carto_voyager';
+
+            // Clear custom regions completely
+            clearCustomRegions();
+
+            // Clear pending region completely
+            if (pendingRegionLayer) {
+                cancelPendingRegion();
+            }
+            clearCustomRegionForm();
+
+            // Clear the preview content
+            const previewContent = document.getElementById('previewContent');
+            if (previewContent) {
+                previewContent.textContent = 'Configuration will appear here...';
+            }
+
+            // Reset map view and tiles
+            if (map) {
+                map.setView([20, 0], 2);
+                switchToTileSource('carto_voyager');
+            }
+
+            // Update configuration preview after reset
+            setTimeout(() => {
+                updateConfigPreview();
+            }, 100);
+
+            showStatus('Form reset successfully', 'info');
+        }
+
+        // Show status message
+        function showStatus(message, type) {
+            const statusEl = document.getElementById('statusMessage');
+            statusEl.textContent = message;
+            statusEl.className = `status-message ${type} show`;
+            setTimeout(() => {
+                statusEl.classList.remove('show');
+            }, 3000);
+        }
+
+        // YAML serializer - exact match for etc directory format
+        const jsyaml = {
+            dump: function(obj) {
+                return this._dump(obj, 0);
+            },
+            _dump: function(obj, indent, context = null) {
+                if (obj === null) return 'null';
+                if (typeof obj === 'string') return obj;
+                if (typeof obj === 'number' || typeof obj === 'boolean') return String(obj);
+                if (Array.isArray(obj)) {
+                    let result = '';
+                    obj.forEach(item => {
+                        if (typeof item === 'object' && item !== null) {
+                            // Process object directly in array context
+                            result += ' '.repeat(indent) + '- ' + this._processObjectInArray(item, indent + 2) + '\n';
+                        } else {
+                            result += ' '.repeat(indent) + '- ' + item + '\n';
+                        }
+                    });
+                    return result;
+                }
+                if (typeof obj === 'object') {
+                    return this._processObject(obj, indent, context);
+                }
+                return String(obj);
+            },
+            _processObjectInArray: function(obj, indent) {
+                // Special handling for objects inside arrays (like layer items)
+                let result = '';
+                const keyOrder = { 'name': 1, 'title': 2, 'sources': 3 };
+                const entries = Object.entries(obj);
+                entries.sort((a, b) => {
+                    const orderA = keyOrder[a[0]] || 999;
+                    const orderB = keyOrder[b[0]] || 999;
+                    return orderA - orderB;
+                });
+
+                for (let i = 0; i < entries.length; i++) {
+                    const [key, value] = entries[i];
+                    if (i === 0) {
+                        // First item on same line as dash
+                        result += key + ':';
+                        if (Array.isArray(value)) {
+                            result += '\n' + this._dump(value, indent, key);
+                        } else if (typeof value === 'object') {
+                            result += '\n' + this._processObject(value, indent, key);
+                        } else {
+                            result += ' ' + value + '\n';
+                        }
+                    } else {
+                        // Subsequent items need to be indented to align with the first field's value
+                        result += ' '.repeat(indent) + key + ':';
+                        if (Array.isArray(value)) {
+                            result += '\n' + this._dump(value, indent + 2, key);
+                        } else if (typeof value === 'object') {
+                            // Check if it's an empty object
+                            if (Object.keys(value).length === 0) {
+                                result += ' {}\n';
+                            } else {
+                                result += '\n' + this._processObject(value, indent + 2, key);
+                            }
+                        } else {
+                            result += ' ' + value + '\n';
+                        }
+                    }
+                }
+                return result;
+            },
+            _processObject: function(obj, indent, context = null) {
+                let result = '';
+                const keys = Object.keys(obj);
+
+                // Special handling for cache objects to ensure correct order
+                const isCacheObject = keys.includes('grids') && keys.includes('sources') && keys.includes('cache') && keys.length === 3;
+
+                if (isCacheObject) {
+                    // Cache section - force official order: grids, sources, cache
+                    const cacheOrder = ['grids', 'sources', 'cache'];
+                    const entries = cacheOrder.map(key => [key, obj[key]]);
+
+                    for (const [key, value] of entries) {
+                        result += ' '.repeat(indent) + key + ':';
+                        if (value === null) {
+                            result += '\n';
+                        } else if (Array.isArray(value)) {
+                            result += '\n' + this._dump(value, indent + 2, key);
+                        } else if (typeof value === 'object') {
+                            // Check if it's an empty object
+                            if (Object.keys(value).length === 0) {
+                                result += ' {}\n';
+                            } else {
+                                result += '\n' + this._processObject(value, indent + 2, key);
+                            }
+                        } else {
+                            result += ' ' + value + '\n';
+                        }
+                    }
+                    return result;
+                }
+
+                // Determine context and define appropriate order
+                let keyOrder;
+
+                // Check if this looks like a seed config (has cleanups, coverages, seeds)
+                const hasSeedFields = ['cleanups', 'coverages', 'seeds'].some(field => obj.hasOwnProperty(field));
+                if (hasSeedFields) {
+                    // Seed config order (proper structure: coverages -> seeds -> cleanups)
+                    keyOrder = {
+                        'coverages': 1,
+                        'seeds': 2,
+                        'cleanups': 3,
+                        // For cleanup sub-sections
+                        'caches': 1, 'coverages': 2, 'remove_before': 3,
+                        'days': 4,
+                        // For coverage definitions
+                        'srs': 1, 'bbox': 2,
+                        // For seed sub-sections
+                        'caches': 1, 'coverages': 2, 'levels': 3, 'refresh_before': 4,
+                        'from': 5, 'to': 6, 'days': 7
+                    };
+                } else {
+                    // Check if this is a top-level config or a sub-section
+                    const isTopLevel = ['services', 'layers', 'caches', 'sources', 'grids', 'globals'].some(field => obj.hasOwnProperty(field));
+                    if (isTopLevel) {
+                        // Top-level mapproxy.yaml order (official format)
+                        keyOrder = {
+                            'services': 1,
+                            'layers': 2,
+                            'caches': 3,
+                            'sources': 4,
+                            'grids': 5,
+                            'globals': 6
+                        };
+                    } else {
+                        // Sub-sections - determine type based on parent context
+                        if (keys.includes('demo') || keys.includes('kml') || keys.includes('tms') || keys.includes('wms') || keys.includes('wmts')) {
+                            // Services section (exact order from standard format)
+                            keyOrder = {
+                                'demo': 1, 'kml': 2, 'wmts': 3, 'wms': 4, 'tms': 5,
+                                'md': 6,
+                                'abstract': 7, 'title': 8,
+                                'origin': 9, 'use_grid_names': 10
+                            };
+                        } else if (keys.includes('type') && keys.includes('grid')) {
+                            // Source section (exact order from standard format)
+                            keyOrder = {
+                                'type': 1, 'grid': 2, 'url': 3, 'image': 4
+                            };
+                        } else if (keys.includes('format')) {
+                            // Image format section
+                            keyOrder = {
+                                'format': 1
+                            };
+                        } else if (keys.includes('base') && keys.includes('origin')) {
+                            // Grid section (exact order from standard format)
+                            keyOrder = {
+                                'base': 1, 'origin': 2
+                            };
+                        } else if (keys.includes('name') && keys.includes('sources')) {
+                            // Layer section (exact order from standard format)
+                            keyOrder = {
+                                'name': 1, 'title': 2, 'sources': 3
+                            };
+                        } else if (keys.includes('type') && keys.includes('directory')) {
+                            // Cache section (exact order from standard format)
+                            keyOrder = {
+                                'type': 1, 'directory': 2, 'directory_layout': 3
+                            };
+                        } else {
+                            // Default order
+                            keyOrder = {};
+                        }
+                    }
+                }
+
+                const entries = Object.entries(obj);
+                // Sort entries according to keyOrder
+                entries.sort((a, b) => {
+                    const orderA = keyOrder[a[0]] || 999;
+                    const orderB = keyOrder[b[0]] || 999;
+                    if (orderA !== orderB) return orderA - orderB;
+                    return a[0].localeCompare(b[0]);
+                });
+
+                for (const [key, value] of entries) {
+                    result += ' '.repeat(indent) + key + ':';
+                    if (value === null) {
+                        // Check if this is a service section - use {} instead of null
+                        const isServiceField = ['demo', 'kml', 'wmts'].includes(key);
+                        if (isServiceField) {
+                            result += ' {}\n';
+                        } else {
+                            result += '\n';
+                        }
+                    } else if (Array.isArray(value)) {
+                        result += '\n' + this._dump(value, indent + 2, key);
+                    } else if (typeof value === 'object') {
+                        // Check if it's an empty object
+                        if (Object.keys(value).length === 0) {
+                            result += ' {}\n';
+                        } else {
+                            result += '\n' + this._processObject(value, indent + 2, key);
+                        }
+                    } else {
+                        result += ' ' + value + '\n';
+                    }
+                }
+                return result;
+            }
+        };
+
+        // Convert URL from web format to MapProxy format
+        function convertToMapProxyUrl(url) {
+            return url
+                .replace(/\{z\}/g, '%(z)s')
+                .replace(/\{x\}/g, '%(x)s')
+                .replace(/\{y\}/g, '%(y)s')
+                .replace(/\{s\}/g, '%(s)s');
+        }
+
+        // Update configuration preview in real-time
+        function updateConfigPreview() {
+            try {
+                // Get preview content element
+                const previewContent = document.getElementById('previewContent');
+
+                if (!previewContent) {
+                    return;
+                }
+
+                // Generate current configuration data (same as generateConfig but without download)
+                let tileUrl;
+                if (selectedTileSource === 'custom') {
+                    tileUrl = document.getElementById('customUrl').value || 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+                } else {
+                    tileUrl = TILE_SOURCES[selectedTileSource].url;
+                }
+
+                // Convert URL to MapProxy format
+                const mapproxyUrl = convertToMapProxyUrl(tileUrl);
+
+                // Max zoom levels are set by user input
+
+                // Build regions data (include global and custom regions)
+                const regions = {
+                    global: {
+                        bbox: [-180, -85.05, 180, 85.05],
+                        max_zoom: parseInt(document.getElementById('globalZoom').value)
+                    }
+                };
+
+                // Add custom regions
+                customRegions.forEach(region => {
+                    regions[region.name] = {
+                        bbox: region.bbox,
+                        max_zoom: region.max_zoom
+                    };
+                });
+
+                // Build selected regions array (always include global first, then custom regions in order)
+                const currentSelectedRegions = ['global'];
+                customRegions.forEach(region => {
+                    currentSelectedRegions.push(region.name);
+                });
+
+                // Generate MapProxy configuration
+                const config = {
+                    services: {
+                        demo: {},
+                        kml: {},
+                        wmts: {},
+                        wms: {
+                            md: {
+                                abstract: "MapProxy WMS Proxy",
+                                title: "MapProxy WMS Proxy"
+                            }
+                        },
+                        tms: {
+                            origin: "nw",
+                            use_grid_names: false
+                        }
+                    },
+                    layers: [{
+                        name: "gm_layer",
+                        title: "Map tiles",
+                        sources: ["gm_cache"]
+                    }],
+                    caches: {
+                        gm_cache: {
+                            grids: ["gm_grid"],
+                            sources: ["gm"],
+                            cache: {
+                                type: "file",
+                                directory: "../cache",
+                                directory_layout: "tms"
+                            }
+                        }
+                    },
+                    sources: {
+                        gm: {
+                            type: "tile",
+                            grid: "gm_grid",
+                            url: tileUrl,
+                            image: {
+                                format: "png"
+                            }
+                        }
+                    },
+                    grids: {
+                        gm_grid: {
+                            base: "GLOBAL_MERCATOR",
+                            origin: "nw"
+                        }
+                    },
+                    globals: {}
+                };
+
+                // Generate seed configuration
+                const seedConfig = {
+                    coverages: {},
+                    seeds: {},
+                    cleanups: {}
+                };
+
+                // Add coverages
+                currentSelectedRegions.forEach(regionKey => {
+                    const region = regions[regionKey];
+                    seedConfig.coverages[regionKey] = {
+                        srs: "EPSG:4326",
+                        bbox: regionKey === 'global' ? [-180, -90, 180, 90] : region.bbox
+                    };
+                });
+
+                // Create seed tasks and cleanups - ensure global comes first and use correct naming
+                currentSelectedRegions.forEach(coverage => {
+                    const coverageMaxZoom = regions[coverage]?.max_zoom;
+                    const refreshDays = coverage === 'global' ? 90 : 30;
+
+                    // Use the actual coverage name (which is already the correct region name)
+                    const taskName = coverage;
+
+                    seedConfig.seeds[taskName + '_seed'] = {
+                        caches: ["gm_cache"],
+                        coverages: [taskName],
+                        levels: {
+                            from: 0,
+                            to: coverageMaxZoom
+                        },
+                        refresh_before: {
+                            days: refreshDays
+                        }
+                    };
+
+                    seedConfig.cleanups[taskName + '_cleanup'] = {
+                        caches: ["gm_cache"],
+                        coverages: [taskName],
+                        remove_before: {
+                            days: refreshDays
+                        }
+                    };
+                });
+
+                // Display configuration preview
+                previewContent.textContent = `MapProxy Configuration:\n${jsyaml.dump(config)}\n\nSeed Configuration:\n${jsyaml.dump(seedConfig)}`;
+
+            } catch (error) {
+                console.error('Error updating config preview:', error);
+            }
+        }
+
+        // Save pending region
+        function savePendingRegion() {
+            if (!pendingRegionLayer) {
+                showStatus('No region to save', 'error');
+                return;
+            }
+
+            const regionName = document.getElementById('customRegionName').value.trim();
+            const maxZoom = parseInt(document.getElementById('customRegionZoom').value);
+
+            if (!regionName) {
+                showStatus('Please enter a region name', 'error');
+                document.getElementById('customRegionName').focus();
+                return;
+            }
+
+            if (!maxZoom || maxZoom < 1 || maxZoom > 20) {
+                showStatus('Please enter a valid max zoom level (1-20)', 'error');
+                document.getElementById('customRegionZoom').focus();
+                return;
+            }
+
+            // Get bounds in WGS84 (MapProxy will handle conversion to GLOBAL_MERCATOR)
+            const bounds = pendingRegionLayer.getBounds();
+            const sw = bounds.getSouthWest();
+            const ne = bounds.getNorthEast();
+            // Round coordinates to 4 decimal places for cleaner bbox values
+            const bbox = [
+                parseFloat(sw.lng.toFixed(4)),
+                parseFloat(sw.lat.toFixed(4)),
+                parseFloat(ne.lng.toFixed(4)),
+                parseFloat(ne.lat.toFixed(4))
+            ]; // [minLng, minLat, maxLng, maxLat]
+
+            // Add coordinate labels for the 4 corners
+            addCoordinateLabels(pendingRegionLayer, bounds);
+
+            // Create custom region object
+            const customRegion = {
+                id: `custom_${customRegionCounter}`,
+                name: regionName,
+                bbox: bbox, // Store in WGS84 - MapProxy will convert to GLOBAL_MERCATOR
+                rectangle: pendingRegionLayer,
+                max_zoom: maxZoom
+            };
+
+            customRegions.push(customRegion);
+            customRegionCounter++;
+
+            // Update the rectangle style to make it more visible after confirmation
+            console.log('Setting confirmed style for region:', regionName);
+            try {
+                pendingRegionLayer.setStyle({
+                    color: '#007bff',
+                    weight: 4,
+                    opacity: 1,
+                    fillOpacity: 0.3,
+                    dashArray: null,
+                    fillColor: '#007bff'
+                });
+                console.log('Style applied successfully');
+            } catch (error) {
+                console.error('Error setting style:', error);
+            }
+
+            // Add to drawn items group now that it's saved
+            if (!drawnItems.hasLayer(pendingRegionLayer)) {
+                drawnItems.addLayer(pendingRegionLayer);
+                console.log('Layer added to drawnItems');
+            } else {
+                console.log('Layer was already in drawnItems');
+            }
+
+            // Update UI
+            updateCustomRegionsList();
+
+            // Hide the panel but don't clear the layer since it's now saved
+            const pendingPanel = document.getElementById('pendingRegion');
+            if (pendingPanel) {
+                pendingPanel.classList.remove('show');
+            }
+
+            clearCustomRegionForm();
+
+            // Clear the pending region reference now that it's saved
+            pendingRegionLayer = null;
+
+            // Update configuration preview
+            updateConfigPreview();
+
+            showStatus(`Region "${regionName}" saved successfully`, 'success');
+        }
+
+        // Add coordinate labels to the 4 corners of a rectangle
+        function addCoordinateLabels(rectangle, bounds) {
+            const sw = bounds.getSouthWest();
+            const ne = bounds.getNorthEast();
+            const nw = bounds.getNorthWest();
+            const se = bounds.getSouthEast();
+
+            // Create coordinate labels for each corner (longitude, latitude format)
+            // Use 4 decimal places for better readability while maintaining precision
+            const corners = [
+                { lat: nw.lat, lng: nw.lng, text: `${nw.lng.toFixed(4)}, ${nw.lat.toFixed(4)}`, position: 'topright' },
+                { lat: ne.lat, lng: ne.lng, text: `${ne.lng.toFixed(4)}, ${ne.lat.toFixed(4)}`, position: 'topleft' },
+                { lat: sw.lat, lng: sw.lng, text: `${sw.lng.toFixed(4)}, ${sw.lat.toFixed(4)}`, position: 'bottomright' },
+                { lat: se.lat, lng: se.lng, text: `${se.lng.toFixed(4)}, ${se.lat.toFixed(4)}`, position: 'bottomleft' }
+            ];
+
+            corners.forEach(corner => {
+                const marker = L.marker([corner.lat, corner.lng], {
+                    icon: L.divIcon({
+                        className: 'coordinate-label',
+                        html: `<div class="coord-marker">${corner.text}</div>`,
+                        iconSize: [120, 20],
+                        iconAnchor: getIconAnchor(corner.position)
+                    })
+                }).addTo(map);
+
+                // Store the marker with the rectangle for later removal
+                if (!rectangle._coordinateLabels) {
+                    rectangle._coordinateLabels = [];
+                }
+                rectangle._coordinateLabels.push(marker);
+            });
+        }
+
+        // Get icon anchor based on label position
+        function getIconAnchor(position) {
+            switch(position) {
+                case 'topleft': return [0, 0];
+                case 'topright': return [120, 0];
+                case 'bottomleft': return [0, 20];
+                case 'bottomright': return [120, 20];
+                default: return [60, 10];
+            }
+        }
+
+        // Cancel pending region
+        function cancelPendingRegion() {
+            if (pendingRegionLayer) {
+                // Remove coordinate labels only for pending regions
+                if (pendingRegionLayer._coordinateLabels) {
+                    pendingRegionLayer._coordinateLabels.forEach(marker => {
+                        if (map.hasLayer(marker)) {
+                            map.removeLayer(marker);
+                        }
+                    });
+                    pendingRegionLayer._coordinateLabels = [];
+                }
+
+                // Remove from drawnItems if it was added
+                if (drawnItems.hasLayer(pendingRegionLayer)) {
+                    drawnItems.removeLayer(pendingRegionLayer);
+                }
+                // Remove from map if it's still on the map
+                if (map.hasLayer(pendingRegionLayer)) {
+                    map.removeLayer(pendingRegionLayer);
+                }
+
+                pendingRegionLayer = null;
+            }
+
+            hidePendingRegion();
+            showStatus('Region creation cancelled', 'info');
+        }
+
+        // Hide pending region panel
+        function hidePendingRegion() {
+            const pendingPanel = document.getElementById('pendingRegion');
+            if (pendingPanel) {
+                pendingPanel.classList.remove('show');
+            }
+            // NOTE: Don't clear pendingRegionLayer here - it should be cleared by the caller
+            // This function only hides the UI panel
+        }
+
+        // Clear custom region form
+        function clearCustomRegionForm() {
+            document.getElementById('customRegionName').value = '';
+            document.getElementById('customRegionZoom').value = '18';
+        }
+
+        // Initialize drawing functionality
+        function initializeDrawing() {
+            console.log('Initializing drawing tools...');
+
+            // Create feature group for drawn items
+            drawnItems = new L.FeatureGroup();
+            map.addLayer(drawnItems);
+
+            // Add existing custom regions to the drawn items with confirmed style
+            customRegions.forEach(region => {
+                if (region.rectangle) {
+                    console.log('Restoring existing region:', region.name);
+                    try {
+                        // Apply the confirmed style to existing regions
+                        region.rectangle.setStyle({
+                            color: '#007bff',
+                            weight: 4,
+                            opacity: 1,
+                            fillOpacity: 0.3,
+                            dashArray: null,
+                            fillColor: '#007bff'
+                        });
+                        drawnItems.addLayer(region.rectangle);
+                        console.log('Existing region restored successfully');
+                    } catch (error) {
+                        console.error('Error restoring existing region:', error);
+                    }
+                }
+            });
+
+            // Initialize drawing control
+            drawControl = new L.Control.Draw({
+                position: 'topleft',
+                draw: {
+                    polygon: false,
+                    circle: false,
+                    circlemarker: false,
+                    marker: false,
+                    polyline: false,
+                    rectangle: {
+                        shapeOptions: {
+                            color: '#28a745',
+                            weight: 2,
+                            opacity: 0.8,
+                            fillOpacity: 0.2,
+                            dashArray: '5, 10'
+                        },
+                        showArea: true,
+                        metric: true,
+                        feet: false
+                    }
+                },
+                edit: {
+                    featureGroup: drawnItems,
+                    remove: true,
+                    edit: false
+                }
+            });
+
+            // Add drawing control to map
+            map.addControl(drawControl);
+            console.log('Drawing controls added to map');
+
+            // Handle drawing created
+            map.on(L.Draw.Event.CREATED, function(e) {
+                const layer = e.layer;
+                const bounds = layer.getBounds();
+
+                // If there's already a pending region, cancel it first
+                if (pendingRegionLayer) {
+                    cancelPendingRegion();
+                }
+
+                // Calculate area for display
+                const sw = bounds.getSouthWest();
+                const ne = bounds.getNorthEast();
+                const width = Math.abs(ne.lng - sw.lng) * 111; // Approximate km
+                const height = Math.abs(ne.lat - sw.lat) * 111; // Approximate km
+                const area = width * height;
+
+                // Add the new layer to map but not to drawnItems yet (only add when saved)
+                layer.addTo(map);
+
+                // Store the pending layer
+                pendingRegionLayer = layer;
+
+                // Show pending region panel
+                const pendingPanel = document.getElementById('pendingRegion');
+                const pendingInfo = document.getElementById('pendingRegionInfo');
+
+                if (pendingPanel && pendingInfo) {
+                    pendingPanel.classList.add('show');
+                    pendingInfo.textContent = `Region drawn: ${width.toFixed(1)}km × ${height.toFixed(1)}km (${area.toFixed(1)}km²) - enter name and zoom to save`;
+                }
+
+                // Focus on name input
+                const nameInput = document.getElementById('customRegionName');
+                if (nameInput) {
+                    nameInput.focus();
+                }
+
+                showStatus('Region drawn! Enter name and zoom level, then click Save', 'info');
+            });
+
+            // Handle drawing deleted
+            map.on(L.Draw.Event.DELETED, function(e) {
+                const layers = e.layers;
+                layers.eachLayer(function(layer) {
+                    removeRegionByLayer(layer);
+                });
+                showStatus('Region removed', 'info');
+            });
+
+            console.log('Drawing initialization complete');
+        }
+
+        // Remove region by layer
+        function removeRegionByLayer(layer) {
+            const index = customRegions.findIndex(region => region.rectangle === layer);
+            if (index !== -1) {
+                customRegions.splice(index, 1);
+                updateCustomRegionsList();
+                updateConfigPreview();
+            }
+        }
+
+        // Clear all custom regions
+        function clearCustomRegions() {
+            // Remove all custom regions from map
+            if (drawnItems) {
+                drawnItems.clearLayers();
+            }
+
+            customRegions = [];
+            customRegionCounter = 1;
+            updateCustomRegionsList();
+            updateConfigPreview();
+            showStatus('All custom regions cleared', 'info');
+        }
+
+        // Remove map handlers - not needed with Leaflet.Draw
+        function addMapClickHandler() {
+            // Leaflet.Draw handles all drawing interactions
+            console.log('Drawing handlers ready - Leaflet.Draw will manage interactions');
+        }
+
+        // Removed old custom drawing functions - now using Leaflet.Draw
+
+        // Update custom regions list UI
+        function updateCustomRegionsList() {
+            const listContainer = document.getElementById('customRegionsList');
+            const regionsContainer = document.getElementById('customRegionsContainer');
+
+            if (customRegions.length === 0) {
+                listContainer.style.display = 'none';
+                return;
+            }
+
+            listContainer.style.display = 'block';
+            regionsContainer.innerHTML = '';
+
+            customRegions.forEach(region => {
+                const regionDiv = document.createElement('div');
+                regionDiv.className = 'custom-region-item';
+
+                // bbox coordinates are already rounded to 4 decimal places when saved
+                const bboxStr = `[${region.bbox.join(', ')}]`;
+
+                regionDiv.innerHTML = `
+                    <div>
+                        <div class="custom-region-name">${region.name}</div>
+                        <div class="custom-region-bbox">${bboxStr}</div>
+                        <div style="font-size: 0.75em; color: #868e96; margin-top: 2px;">Max zoom: ${region.max_zoom}</div>
+                    </div>
+                    <button class="remove-region-btn" onclick="removeCustomRegion('${region.id}')">Remove</button>
+                `;
+
+                regionsContainer.appendChild(regionDiv);
+            });
+        }
+
+        // Remove specific custom region
+        function removeCustomRegion(regionId) {
+            const regionIndex = customRegions.findIndex(r => r.id === regionId);
+            if (regionIndex === -1) return;
+
+            const region = customRegions[regionIndex];
+
+            // Remove coordinate labels first
+            if (region.rectangle && region.rectangle._coordinateLabels) {
+                region.rectangle._coordinateLabels.forEach(marker => {
+                    map.removeLayer(marker);
+                });
+            }
+
+            // Remove from drawn items group
+            if (region.rectangle && drawnItems) {
+                drawnItems.removeLayer(region.rectangle);
+            }
+
+            // Remove from array
+            customRegions.splice(regionIndex, 1);
+
+            // Update UI
+            updateCustomRegionsList();
+            updateConfigPreview();
+            showStatus('Custom region removed', 'info');
+        }
+
+        // Modify generateConfig to include custom regions
+        function generateConfigWithCustomRegions() {
+            // Get predefined regions
+            const predefinedRegions = Array.from(selectedRegions).filter(region => !region.startsWith('custom_'));
+
+            // Build regions data dynamically from current UI values (same as preview)
+            const allRegions = {
+                global: {
+                    name: "Global",
+                    bbox: [-180, -90, 180, 90],
+                    max_zoom: parseInt(document.getElementById('globalZoom').value)
+                }
+            };
+
+            // Add custom regions
+            customRegions.forEach(region => {
+                allRegions[region.id] = {
+                    name: region.name,
+                    bbox: region.bbox,
+                    max_zoom: region.max_zoom
+                };
+            });
+
+            // Combine all selected regions
+            const allSelectedRegions = new Set([...predefinedRegions, ...customRegions.map(r => r.id)]);
+
+            // Generate config using all regions
+            return generateConfigWithData(allRegions, allSelectedRegions);
+        }
+
+        // Generate configuration with given regions data
+        function generateConfigWithData(regionsData, selectedRegionsData) {
+            // Get Global zoom level
+            const globalZoom = parseInt(document.getElementById('globalZoom').value);
+
+            // Get current tile URL
+            let tileUrl;
+            if (selectedTileSource === 'custom') {
+                tileUrl = document.getElementById('customUrl').value;
+                if (!tileUrl || !tileUrl.includes('%(z)s') || !tileUrl.includes('%(x)s') || !tileUrl.includes('%(y)s')) {
+                    showStatus('Custom URL must contain %(z)s, %(x)s, and %(y)s placeholders', 'error');
+                    return;
+                }
+            } else {
+                tileUrl = TILE_SOURCES[selectedTileSource].url;
+                // Convert URL to MapProxy format
+                tileUrl = convertToMapProxyUrl(tileUrl);
+            }
+
+            // Generate MapProxy configuration - exact match to official standard
+            const config = {
+                services: {
+                    demo: {},
+                    kml: {},
+                    wmts: {},
+                    wms: {
+                        md: {
+                            abstract: 'MapProxy WMS Proxy',
+                            title: 'MapProxy WMS Proxy'
+                        }
+                    },
+                    tms: {
+                        origin: 'nw',
+                        use_grid_names: false
+                    }
+                },
+                layers: [{
+                    name: 'gm_layer',
+                    title: 'Map tiles',
+                    sources: ['gm_cache']
+                }],
+                caches: {
+                    gm_cache: {
+                        grids: ['gm_grid'],
+                        sources: ['gm'],
+                        cache: {
+                            type: 'file',
+                            directory: '../cache',
+                            directory_layout: 'tms'
+                        }
+                    }
+                },
+                sources: {
+                    gm: {
+                        type: 'tile',
+                        grid: 'gm_grid',
+                        url: tileUrl,
+                        image: {
+                            format: 'png'
+                        }
+                    }
+                },
+                grids: {
+                    gm_grid: {
+                        base: 'GLOBAL_MERCATOR',
+                        origin: 'nw'
+                    }
+                },
+                globals: {}
+            };
+
+            // Generate seed configuration - matching etc/seed.yaml format
+            const seedConfig = {
+                coverages: {},
+                seeds: {},
+                cleanups: {}
+            };
+
+            // Add coverages
+            selectedRegionsData.forEach(regionKey => {
+                const region = regionsData[regionKey];
+                // Use actual region name instead of custom_ prefix
+                const regionName = regionKey === 'global' ? 'global' : region.name;
+                seedConfig.coverages[regionName] = {
+                    srs: 'EPSG:4326',
+                    bbox: regionKey === 'global' ? [-180, -90, 180, 90] : region.bbox
+                };
+            });
+
+            // Create seed tasks and cleanups - ensure global comes first
+            const regionKeys = Object.keys(regionsData);
+            const sortedRegionKeys = regionKeys.sort((a, b) => {
+                if (a === 'global') return -1;
+                if (b === 'global') return 1;
+                return a.localeCompare(b);
+            });
+
+            sortedRegionKeys.forEach(regionKey => {
+                const region = regionsData[regionKey];
+                const regionMaxZoom = region.max_zoom;
+                // Use actual region name for coverage and task naming
+                const regionName = regionKey === 'global' ? 'global' : region.name;
+
+                // Seed task
+                seedConfig.seeds[regionName + '_seed'] = {
+                    caches: ['gm_cache'],
+                    coverages: [regionName],
+                    levels: {
+                        from: 0,
+                        to: regionMaxZoom
+                    },
+                    refresh_before: {
+                        days: regionKey === 'global' ? 90 : 30
+                    }
+                };
+
+                // Cleanup task
+                seedConfig.cleanups[regionName + '_cleanup'] = {
+                    caches: ['gm_cache'],
+                    coverages: [regionName],
+                    remove_before: {
+                        days: regionKey === 'global' ? 90 : 30
+                    }
+                };
+            });
+
+            // Update preview
+            const previewContent = document.getElementById('previewContent');
+            if (previewContent) {
+                previewContent.textContent = `MapProxy Configuration:\n${jsyaml.dump(config)}\n\nSeed Configuration:\n${jsyaml.dump(seedConfig)}`;
+            }
+
+            // Download files
+            downloadFile('mapproxy.yaml', jsyaml.dump(config));
+            downloadFile('seed.yaml', jsyaml.dump(seedConfig));
+
+            showStatus('Configuration files generated successfully!', 'success');
+        }
+
+        // Override the original generateConfig function
+        function generateConfig() {
+            if (customRegions.length > 0) {
+                generateConfigWithCustomRegions();
+            } else {
+                // Use the main generateConfig logic which handles custom regions
+                // Set default max zoom level
+                // Max zoom levels are set by user input
+
+                // Get current tile URL
+                let tileUrl;
+                if (selectedTileSource === 'custom') {
+                    tileUrl = document.getElementById('customUrl').value;
+                    if (!tileUrl || !tileUrl.includes('%(z)s') || !tileUrl.includes('%(x)s') || !tileUrl.includes('%(y)s')) {
+                        showStatus('Custom URL must contain %(z)s, %(x)s, and %(y)s placeholders', 'error');
+                        return;
+                    }
+                } else {
+                    tileUrl = TILE_SOURCES[selectedTileSource].url;
+                    // Convert URL to MapProxy format
+                    tileUrl = convertToMapProxyUrl(tileUrl);
+                }
+
+                // Generate MapProxy configuration
+                const config = {
+                    services: {
+                        demo: {},
+                        kml: {},
+                        wmts: {},
+                        wms: {
+                            md: {
+                                title: "MapProxy WMS Proxy",
+                                abstract: "MapProxy WMS Proxy"
+                            }
+                        },
+                        tms: {
+                            use_grid_names: false,
+                            origin: "nw"
+                        }
+                    },
+                    layers: [{
+                        name: "gm_layer",
+                        title: "Map tiles",
+                        sources: ["gm_cache"]
+                    }],
+                    caches: {
+                        gm_cache: {
+                            grids: ["gm_grid"],
+                            sources: ["gm"],
+                            cache: {
+                                type: "file",
+                                directory_layout: "tms",
+                                directory: "../cache"
+                            }
+                        }
+                    },
+                    sources: {
+                        gm: {
+                            type: "tile",
+                            url: tileUrl,
+                            grid: "gm_grid"
+                        }
+                    },
+                    grids: {
+                        gm_grid: {
+                            base: "GLOBAL_MERCATOR",
+                            origin: "nw"
+                        }
+                    },
+                    globals: {}
+                };
+
+                // Generate seed configuration
+                const seedConfig = {
+                    coverages: {},
+                    seeds: {}
+                };
+
+                // Build regions data dynamically from current UI values (same as preview)
+                const regions = {
+                    global: {
+                        bbox: [-180, -90, 180, 90],
+                        max_zoom: parseInt(document.getElementById('globalZoom').value)
+                    }
+                };
+
+                // Add coverages
+                selectedRegions.forEach(regionKey => {
+                    const region = regions[regionKey];
+                    seedConfig.coverages[regionKey] = {
+                        bbox: region.bbox,
+                        srs: "EPSG:4326"
+                    };
+                });
+
+                // Create seed tasks
+                selectedRegions.forEach(coverage => {
+                    const coverageMaxZoom = regions[coverage]?.max_zoom;
+
+                    seedConfig.seeds[coverage + '_seed'] = {
+                        caches: ["gm_cache"],
+                        coverages: [coverage],
+                        grids: ["gm_grid"],
+                        levels: {
+                            from: 0,
+                            to: coverageMaxZoom
+                        }
+                    };
+                });
+
+                // Show preview
+                const previewSection = document.getElementById('previewSection');
+                const previewContent = document.getElementById('previewContent');
+                previewSection.classList.add('show');
+                previewContent.textContent = `MapProxy Configuration:\n${JSON.stringify(config, null, 2)}\n\nSeed Configuration:\n${JSON.stringify(seedConfig, null, 2)}`;
+
+                // Download files
+                downloadFile('mapproxy.yaml', jsyaml.dump(config));
+                downloadFile('seed.yaml', jsyaml.dump(seedConfig));
+
+                showStatus('Configuration files generated successfully!', 'success');
+            }
+        }
+
+        // Leaflet.Draw handles keyboard shortcuts automatically
+
+        // Initialize everything when page loads
+        window.addEventListener('load', function() {
+            console.log('Page loaded, initializing application...');
+
+            if (initMap()) {
+                loadRegions();
+                initTileSourceListeners();
+                addMapClickHandler();
+                initRegionListeners();
+
+                // Initialize configuration preview
+                updateConfigPreview();
+
+                console.log('Application initialized successfully');
+            }
+        });
+
+        // Initialize region-related event listeners
+        function initRegionListeners() {
+            try {
+                // Global zoom change listener
+                const globalZoomInput = document.getElementById('globalZoom');
+                if (globalZoomInput) {
+                    globalZoomInput.addEventListener('input', function() {
+                        updateConfigPreview();
+                    });
+                }
+
+                // Custom URL input listener
+                const customUrlInput = document.getElementById('customUrl');
+                if (customUrlInput) {
+                    customUrlInput.addEventListener('input', function() {
+                        if (selectedTileSource === 'custom') {
+                            updateConfigPreview();
+                        }
+                    });
+                }
+            } catch (error) {
+                console.error('Error initializing region listeners:', error);
+            }
+        }
+    </script>
+</body>
+</html>

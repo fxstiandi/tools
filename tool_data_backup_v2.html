@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>电信数据分析 (智能识别版)</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/ag-grid-enterprise@31.0.0/dist/ag-grid-enterprise.min.js"></script>
+
+    <style>
+        /* ==========================================================================
+           1. 布局与样式
+           ========================================================================== */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f5f7fa;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            color: #333;
+        }
+
+        /* 顶部容器 */
+        .top-container {
+            background: #fff;
+            border-bottom: 1px solid #e0e0e0;
+            flex-shrink: 0;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+            z-index: 10;
+        }
+
+        /* 输入区 */
+        .input-section {
+            padding: 15px 20px;
+            border-bottom: 1px solid #f0f0f0;
+            transition: all 0.2s;
+        }
+
+        .input-section.hidden {
+            display: none;
+        }
+
+        .section-title {
+            font-weight: 700;
+            font-size: 15px;
+            margin-bottom: 10px;
+            color: #1f1f1f;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        #jsonInput {
+            width: 100%;
+            height: 120px;
+            padding: 10px;
+            border: 1px solid #d9d9d9;
+            border-radius: 4px;
+            font-family: 'Consolas', monospace;
+            font-size: 12px;
+            resize: vertical;
+            outline: none;
+            background-color: #fafafa;
+            transition: border-color 0.2s;
+            box-sizing: border-box;
+        }
+
+        #jsonInput:focus {
+            border-color: #1890ff;
+            background-color: #fff;
+        }
+
+        .paste-success {
+            animation: flash-success 0.5s ease-out;
+        }
+
+        @keyframes flash-success {
+            0% {
+                background-color: #f6ffed;
+                border-color: #b7eb8f;
+            }
+
+            100% {
+                background-color: #fff;
+                border-color: #d9d9d9;
+            }
+        }
+
+        /* 类型提示横幅 (新增) */
+        #typeBanner {
+            display: none;
+            padding: 8px 20px;
+            font-size: 13px;
+            border-bottom: 1px solid #e8e8e8;
+            background-color: #f9f9f9;
+            color: #666;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .badge-type {
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-weight: 600;
+            font-size: 12px;
+        }
+
+        .badge-location {
+            background: #e6f7ff;
+            color: #1890ff;
+            border: 1px solid #91d5ff;
+        }
+
+        /* 轨迹 */
+        .badge-event {
+            background: #f9f0ff;
+            color: #722ed1;
+            border: 1px solid #d3adf7;
+        }
+
+        /* 事件 */
+        .badge-mix {
+            background: #fff7e6;
+            color: #fa8c16;
+            border: 1px solid #ffd591;
+        }
+
+        /* 混合 */
+
+        /* 工具栏 */
+        .toolbar {
+            padding: 8px 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: #fff;
+            height: 44px;
+            box-sizing: border-box;
+        }
+
+        .divider {
+            width: 1px;
+            height: 20px;
+            background: #e8e8e8;
+            margin: 0 5px;
+        }
+
+        /* 按钮 */
+        button {
+            padding: 5px 12px;
+            border: 1px solid transparent;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 500;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            height: 28px;
+            white-space: nowrap;
+        }
+
+        .btn-load {
+            background-color: #52c41a;
+            color: white;
+            font-weight: 600;
+        }
+
+        .btn-load:hover {
+            background-color: #73d13d;
+        }
+
+        .btn-mode {
+            background-color: #fff;
+            border-color: #d9d9d9;
+            color: #666;
+        }
+
+        .btn-mode:hover {
+            color: #1890ff;
+            border-color: #1890ff;
+        }
+
+        .btn-mode.active {
+            background-color: #e6f7ff;
+            color: #1890ff;
+            border-color: #1890ff;
+            font-weight: 700;
+        }
+
+        .btn-action {
+            background-color: #fff7e6;
+            color: #d46b08;
+            border: 1px solid #ffd591;
+        }
+
+        .btn-action:hover {
+            background-color: #fff1b8;
+        }
+
+        .btn-toggle {
+            background: transparent;
+            color: #1890ff;
+            font-size: 12px;
+            text-decoration: underline;
+            border: none;
+            padding: 0;
+        }
+
+        #statusInfo {
+            margin-left: auto;
+            font-size: 12px;
+            color: #999;
+        }
+
+        /* 表格 */
+        #myGrid {
+            flex-grow: 1;
+            width: 100%;
+            background: #fff;
+        }
+
+        /* ==========================================================================
+           2. AG Grid 主题定制
+           ========================================================================== */
+        @import url("https://cdn.jsdelivr.net/npm/ag-grid-community@31.0.0/styles/ag-grid.css");
+        @import url("https://cdn.jsdelivr.net/npm/ag-grid-community@31.0.0/styles/ag-theme-alpine.css");
+
+        .ag-theme-alpine {
+            --ag-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            --ag-font-size: 13px;
+            --ag-grid-size: 4px;
+            --ag-row-height: 32px;
+            --ag-header-height: 36px;
+            --ag-border-color: #e8e8e8;
+            --ag-header-column-separator-display: block;
+            --ag-header-column-separator-color: #d9d9d9;
+            --ag-odd-row-background-color: #fafafa;
+        }
+
+        .ag-theme-alpine .ag-header-row:not(.ag-header-row-floating-filter) {
+            background-color: #ffffff !important;
+            border-bottom: 2px solid #e8e8e8;
+        }
+
+        .ag-theme-alpine .ag-header-cell-text {
+            font-weight: 700;
+            color: #262626;
+        }
+
+        .ag-theme-alpine .ag-header-row-floating-filter {
+            background-color: #f7f8fa !important;
+        }
+
+        .ag-theme-alpine .ag-floating-filter-input,
+        .ag-theme-alpine .ag-set-filter-input {
+            background-color: #fff;
+            border: 1px solid #d9d9d9;
+            border-radius: 4px;
+            height: 22px;
+        }
+
+        .ag-theme-alpine .ag-row-group {
+            background-color: #f0f5ff !important;
+            font-weight: 600;
+        }
+
+        .ag-theme-alpine .ag-row-footer {
+            background-color: #fffbe6 !important;
+            font-weight: bold;
+            border-top: 1px solid #ffe58f !important;
+        }
+
+        /* 单元格样式 */
+        .cell-tag {
+            display: inline-block;
+            padding: 0 4px;
+            border-radius: 3px;
+            font-size: 12px;
+            line-height: 18px;
+            margin-top: 5px;
+        }
+
+        .tag-lte {
+            background: #e6f7ff;
+            color: #1890ff;
+            border: 1px solid #91d5ff;
+        }
+
+        .tag-nr {
+            background: #f6ffed;
+            color: #52c41a;
+            border: 1px solid #b7eb8f;
+        }
+
+        .cell-mono {
+            font-family: 'Consolas', monospace;
+            color: #555;
+            font-size: 12px;
+        }
+
+        .val-min {
+            color: #52c41a;
+        }
+
+        .val-max {
+            color: #f5222d;
+        }
+
+        .val-active-hours {
+            font-weight: bold;
+            color: #1890ff;
+        }
+
+        .val-event-count {
+            font-weight: bold;
+            color: #722ed1;
+        }
+
+        /* 禁用/不适用 单元格样式 */
+        .cell-na {
+            color: #ccc;
+            text-align: center;
+        }
+
+        /* Custom Tooltip Styling */
+        .custom-tooltip {
+            background-color: #ffffff;
+            border: 1px solid #d9d9d9;
+            border-radius: 4px;
+            padding: 10px;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+            max-width: 450px;
+            max-height: 300px;
+            overflow-y: auto;
+            pointer-events: auto;
+            /* Allows interaction (copy/select) */
+            font-family: 'Consolas', monospace;
+            font-size: 12px;
+            color: #333;
+            white-space: pre-wrap;
+            word-break: break-all;
+            z-index: 9999;
+        }
+
+        /* Modal Styling */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 10000;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            width: 600px;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+            position: relative;
+        }
+
+        .modal-close {
+            position: absolute;
+            top: 15px;
+            right: 20px;
+            font-size: 20px;
+            cursor: pointer;
+            color: #999;
+        }
+
+        .modal-close:hover {
+            color: #333;
+        }
+
+        .modal-result-item {
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+
+        .result-label {
+            font-weight: bold;
+            color: #555;
+            display: inline-block;
+            width: 140px;
+        }
+
+        .result-val {
+            font-family: monospace;
+            color: #333;
+        }
+
+        .result-val-big {
+            font-size: 18px;
+            color: #1890ff;
+            font-weight: bold;
+        }
+
+        .result-list {
+            background: #f5f5f5;
+            padding: 10px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 12px;
+            margin-top: 5px;
+            word-break: break-all;
+            max-height: 150px;
+            overflow-y: auto;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="top-container">
+        <div id="inputSection" class="input-section">
+            <div class="section-title">
+                <span>JSON 数据输入</span>
+                <button class="btn-load" onclick="loadData('group')">🚀 载入数据</button>
+            </div>
+            <textarea id="jsonInput" placeholder="请在此处粘贴 JSON 数据... (支持自动识别粘贴)"></textarea>
+        </div>
+
+        <div id="typeBanner">
+            <span>识别结果:</span>
+            <span id="typeBadge" class="badge-type"></span>
+            <span id="typeDesc"></span>
+        </div>
+
+        <div class="toolbar" id="controlBar" style="display:none;">
+            <button class="btn-toggle" onclick="toggleInput()">📥 显示/隐藏输入</button>
+            <div class="divider"></div>
+            <button class="btn-mode" id="btnModeRaw" onclick="switchMode('raw')">📄 明细数据</button>
+            <button class="btn-mode" id="btnModeFlat" onclick="switchMode('flat')">📊 聚合数据 (Flat)</button>
+            <button class="btn-mode" id="btnModeGroup" onclick="switchMode('group')">📑 分组聚合 (Tree)</button>
+            <div class="divider"></div>
+            <button class="btn-action" onclick="calcSelection()"
+                style="background:#f6ffed; border-color:#b7eb8f; color:#389e0d;">🧮 聚合选中行</button>
+            <div class="divider"></div>
+            <div id="dynamicBtns" style="display:flex; gap:8px;"></div>
+            <span id="statusInfo">就绪</span>
+        </div>
+    </div>
+
+
+
+    <div id="myGrid" class="ag-theme-alpine"></div>
+
+    <!-- Result Modal -->
+    <div id="recalcModal" class="modal-overlay">
+        <div class="modal-content">
+            <span class="modal-close" onclick="closeModal()">×</span>
+            <h3 style="margin-top:0">选中行聚合结果</h3>
+            <div id="modalBody"></div>
+        </div>
+    </div>
+
+    <script>
+        let gridApi = null;
+        let globalRawData = [];
+        let globalStats = { locCount: 0, evtCount: 0 }; // Track global data type stats
+        let currentMode = 'none';
+
+        // ============================================================
+        // 0. 自定义 Tooltip 组件 (显示完整数据并支持复制)
+        // ============================================================
+        class CustomTooltip {
+            init(params) {
+                this.eGui = document.createElement('div');
+                this.eGui.classList.add('custom-tooltip');
+
+                const value = params.value;
+                if (Array.isArray(value)) {
+                    this.eGui.innerHTML = `<strong>Total: ${value.length}</strong><br/>------------<br/>${value.join(', ')}`;
+                } else {
+                    this.eGui.innerText = value || '';
+                }
+            }
+            getGui() { return this.eGui; }
+        }
+
+        // ============================================================
+        // 1. Grid 格式化工具
+        // ============================================================
+        const timeFmt = p => {
+            if (!p.value) return '';
+            const date = new Date(p.value * 1000);
+            const pad = (n) => n < 10 ? '0' + n : n;
+            return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+        };
+
+        const arrayFmt = p => {
+            if (!p.value || !Array.isArray(p.value)) return '';
+            if (p.value.length === 0) return '';
+            if (p.value.length <= 3) return `[${p.value.length}] ${p.value.join(', ')}`;
+            return `[${p.value.length}] ${p.value.slice(0, 3).join(', ')}...`;
+        };
+
+        const netRenderer = p => p.value ? `<span class="cell-tag ${p.value === 'LTE' || p.value === '4G' ? 'tag-lte' : 'tag-nr'}">${p.value}</span>` : '';
+
+        // 【核心】空值/不适用格式化
+        const naFormatter = (params) => {
+            if (params.value === null || params.value === undefined) {
+                return '-'; // 显示为横杠，表示不适用
+            }
+            return params.value;
+        };
+
+        // ============================================================
+        // 2. 自定义聚合逻辑
+        // ============================================================
+        function aggFuncLastValue(params) {
+            if (!params.rowNode.group) return null;
+            const leafNodes = params.rowNode.allLeafChildren;
+            if (!leafNodes || leafNodes.length === 0) return null;
+
+            let maxTime = -1;
+            let targetRow = leafNodes[0].data;
+
+            leafNodes.forEach(node => {
+                const t = node.data.lastTime || 0;
+                if (t > maxTime) {
+                    maxTime = t;
+                    targetRow = node.data;
+                }
+            });
+            return targetRow[params.column.colId];
+        }
+
+        // Active Hours 聚合: Type Location 去重计数, Type Event 忽略
+        function aggFuncActiveHours(params) {
+            if (!params.rowNode.group) return null;
+            const uniqueSet = new Set();
+            let hasLocationData = false;
+            params.rowNode.allLeafChildren.forEach(node => {
+                if (node.data.dataType === 'LOCATION') {
+                    hasLocationData = true;
+                    if (Array.isArray(node.data.visitPoints)) {
+                        node.data.visitPoints.forEach(p => uniqueSet.add(p));
+                    }
+                }
+            });
+            // 如果没有 Type Location 数据，返回 null 表示不适用
+            return hasLocationData ? uniqueSet.size : null;
+        }
+
+        // Event Count 聚合: Type Event 计数, Type Location 忽略
+        function aggFuncEventCount(params) {
+            if (!params.rowNode.group) return null;
+            let count = 0;
+            let hasEventData = false;
+            params.rowNode.allLeafChildren.forEach(node => {
+                if (node.data.dataType === 'EVENT') {
+                    hasEventData = true;
+                    count += 1;
+                }
+            });
+            // 如果没有 Type Event 数据，返回 null 表示不适用
+            return hasEventData ? count : null;
+        }
+
+        function aggFuncMergePoints(params) {
+            const uniqueSet = new Set();
+            params.values.forEach(val => {
+                if (Array.isArray(val)) val.forEach(v => uniqueSet.add(v));
+            });
+            return Array.from(uniqueSet).sort((a, b) => a - b);
+        }
+
+        // ============================================================
+        // 3. 列定义
+        // ============================================================
+        const commonProps = { sortable: true, filter: true, resizable: true, floatingFilter: true, suppressMenu: true };
+
+        // [A. 明细]
+        const rawCols = [
+            { field: "subscriberId", headerName: "用户ID", pinned: 'left', width: 160, filter: 'agSetColumnFilter', rowGroup: false, hide: false },
+            { field: "imsi", headerName: "IMSI", width: 150 },
+            { field: "operator", headerName: "运营商", width: 110, filter: 'agSetColumnFilter' },
+            { field: "networkType", headerName: "网络", width: 90, cellRenderer: netRenderer },
+            { field: "firstTime", headerName: "开始时间", width: 160, valueFormatter: timeFmt },
+            { field: "lastTime", headerName: "结束时间", width: 160, valueFormatter: timeFmt },
+
+            // 核心修改：值为 null 时显示 '-'，样式为灰；有值时显示数字
+            {
+                field: "activeHours", headerName: "活跃小时数", width: 120,
+                filter: 'agNumberColumnFilter',
+                valueFormatter: naFormatter,
+                cellClass: p => (p.value === null) ? 'cell-na' : 'val-active-hours'
+            },
+            {
+                field: "eventCount", headerName: "活动事件计数", width: 120,
+                filter: 'agNumberColumnFilter',
+                valueFormatter: naFormatter,
+                cellClass: p => (p.value === null) ? 'cell-na' : 'val-event-count'
+            },
+
+            { field: "cellId", headerName: "Cell ID", width: 140 },
+            { field: "location", headerName: "位置", width: 180 },
+            {
+                field: "visitPoints", headerName: "原始时间点", flex: 1, valueFormatter: arrayFmt, cellClass: 'cell-mono',
+                tooltipValueGetter: p => p.value, tooltipComponent: 'CustomTooltip'
+            }
+        ];
+
+        // [B. 扁平聚合]
+        const flatCols = [
+            { field: "subscriberId", headerName: "用户ID", pinned: 'left', width: 160, filter: 'agSetColumnFilter', cellClass: 'cell-bold', rowGroup: false, hide: false },
+            { field: "operator", headerName: "运营商 (Last)", width: 110, filter: 'agSetColumnFilter' },
+            { field: "networkType", headerName: "网络 (Last)", width: 90, cellRenderer: netRenderer },
+            { field: "firstTime", headerName: "首次 (Min)", width: 160, valueFormatter: timeFmt, cellClass: 'val-min' },
+            { field: "lastTime", headerName: "最后 (Max)", width: 160, valueFormatter: timeFmt, cellClass: 'val-max' },
+            {
+                field: "activeHours", headerName: "活跃小时数 (Unique)", width: 150,
+                valueFormatter: naFormatter,
+                cellClass: p => (p.value === null) ? 'cell-na' : 'val-active-hours',
+                cellStyle: { textAlign: 'center' }
+            },
+            {
+                field: "eventCount", headerName: "活动事件计数 (Sum)", width: 150,
+                valueFormatter: naFormatter,
+                cellClass: p => (p.value === null) ? 'cell-na' : 'val-event-count',
+                cellStyle: { textAlign: 'center' }
+            },
+            { field: "location", headerName: "位置 (Last)", width: 180 },
+            {
+                field: "visitPoints", headerName: "合并时间点集合", flex: 1, valueFormatter: arrayFmt, cellClass: 'cell-mono',
+                tooltipValueGetter: p => p.value, tooltipComponent: 'CustomTooltip'
+            }
+        ];
+
+        // [C. 分组聚合]
+        const groupCols = [
+            { field: "subscriberId", rowGroup: true, hide: true, sort: 'asc' },
+            { field: "operator", headerName: "运营商", width: 120, aggFunc: aggFuncLastValue },
+            { field: "networkType", headerName: "网络", width: 90, cellRenderer: netRenderer, aggFunc: aggFuncLastValue },
+            { field: "firstTime", headerName: "首次时间", width: 160, valueFormatter: timeFmt, aggFunc: 'min', cellClass: p => p.node.footer ? 'val-min' : null },
+            { field: "lastTime", headerName: "最后时间", width: 160, valueFormatter: timeFmt, aggFunc: 'max', cellClass: p => p.node.footer ? 'val-max' : null },
+
+            // 聚合列保持数值显示，明细行依然使用 formatter 显示 '-'
+            {
+                field: "activeHours", headerName: "活跃小时数", width: 130,
+                aggFunc: aggFuncActiveHours,
+                valueFormatter: naFormatter,
+                cellClass: p => p.node.group ? (p.node.footer ? 'val-active-hours' : null) : (p.value === null ? 'cell-na' : 'val-active-hours'),
+                cellStyle: p => p.node.footer ? { fontWeight: 'bold', borderLeft: '3px solid #1890ff' } : null
+            },
+            {
+                field: "eventCount", headerName: "活动事件计数", width: 130,
+                aggFunc: aggFuncEventCount,
+                valueFormatter: naFormatter,
+                cellClass: p => p.node.group ? (p.node.footer ? 'val-event-count' : null) : (p.value === null ? 'cell-na' : 'val-event-count'),
+                cellStyle: p => p.node.footer ? { fontWeight: 'bold', borderLeft: '3px solid #722ed1' } : null
+            },
+
+            { field: "location", headerName: "位置", width: 180, aggFunc: aggFuncLastValue },
+            {
+                field: "visitPoints", headerName: "合并集合", flex: 1, valueFormatter: arrayFmt, cellClass: 'cell-mono', aggFunc: aggFuncMergePoints,
+                tooltipValueGetter: p => p.value, tooltipComponent: 'CustomTooltip'
+            }
+        ];
+
+        // ============================================================
+        // 4. Grid 初始化
+        // ============================================================
+        const gridOptions = {
+            rowData: [],
+            defaultColDef: commonProps,
+            rowSelection: 'multiple',
+            pagination: true, paginationPageSize: 100,
+            animateRows: true,
+            groupDefaultExpanded: 0, groupIncludeFooter: true, suppressAggFuncInHeader: true,
+            autoGroupColumnDef: { headerName: "用户分组 (Subscriber)", width: 220, pinned: 'left', cellRendererParams: { suppressCount: false } },
+            overlayNoRowsTemplate: '<span style="color:#999">请在顶部粘贴 JSON 并点击“载入”</span>',
+            tooltipShowDelay: 100,
+            tooltipInteraction: true,
+            components: { CustomTooltip: CustomTooltip }
+        };
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const gridDiv = document.querySelector('#myGrid');
+            gridApi = agGrid.createGrid(gridDiv, gridOptions);
+            gridApi.showNoRowsOverlay();
+            document.getElementById('jsonInput').addEventListener('paste', handlePaste);
+        });
+
+        // ============================================================
+        // 5. 交互与处理逻辑
+        // ============================================================
+        function toggleInput() { document.getElementById('inputSection').classList.toggle('collapsed'); }
+
+        function handlePaste(e) {
+            setTimeout(() => {
+                const val = e.target.value.trim();
+                if (val.startsWith('{') || val.startsWith('[')) loadData('group', true);
+            }, 100);
+        }
+
+        function loadData(targetMode, isAuto = false) {
+            const inputStr = document.getElementById('jsonInput').value.trim();
+            if (!inputStr) { if (!isAuto) alert("请先粘贴数据！"); return; }
+
+            try {
+                const json = JSON.parse(inputStr);
+                const rawArray = Array.isArray(json.data) ? json.data : (Array.isArray(json) ? json : []);
+
+                if (rawArray.length === 0) { if (!isAuto) alert("数据为空"); return; }
+
+                // 数据处理与统计
+                const stats = processData(rawArray);
+                globalStats = stats; // Store globally for calcSelection
+                updateTypeBanner(stats);
+
+                document.getElementById('inputSection').classList.add('collapsed');
+                document.getElementById('controlBar').style.display = 'flex';
+                document.getElementById('typeBanner').style.display = 'flex';
+
+                if (isAuto) {
+                    const inputEl = document.getElementById('jsonInput');
+                    inputEl.classList.add('paste-success');
+                    setTimeout(() => inputEl.classList.remove('paste-success'), 500);
+                }
+                switchMode(targetMode || 'group');
+
+            } catch (e) { if (!isAuto) alert("JSON 解析失败: " + e.message); }
+        }
+
+        function updateTypeBanner(stats) {
+            const badge = document.getElementById('typeBadge');
+            const desc = document.getElementById('typeDesc');
+
+            if (stats.locCount > 0 && stats.evtCount === 0) {
+                badge.innerText = "LocationVisited (轨迹)";
+                badge.className = "badge-type badge-location";
+                desc.innerText = `包含 ${stats.locCount} 条轨迹数据，支持“活跃小时数”统计。`;
+            } else if (stats.evtCount > 0 && stats.locCount === 0) {
+                badge.innerText = "ActivityEvent (事件)";
+                badge.className = "badge-type badge-event";
+                desc.innerText = `包含 ${stats.evtCount} 条事件数据，支持“事件计数”统计。`;
+            } else {
+                badge.innerText = "Mixed (混合数据)";
+                badge.className = "badge-type badge-mix";
+                desc.innerText = `混合数据：${stats.locCount} 条轨迹 + ${stats.evtCount} 条事件。`;
+            }
+        }
+
+        function processData(rawArray) {
+            let countLoc = 0;
+            let countEvt = 0;
+
+            globalRawData = rawArray.map(item => {
+                // FIXED: Prioritize visitPoints to identify Type Location (LocationVisited)
+                // If visitPoints exists and is an array, it is Location. Otherwise Event.
+                const isLocationType = (item.visitPoints !== undefined && Array.isArray(item.visitPoints));
+                const isEventType = !isLocationType;
+
+                let row = {};
+
+                if (isEventType) {
+                    countEvt++;
+                    row = {
+                        dataType: 'EVENT',
+                        subscriberId: item.subscriberId || item.subscriber_id,
+                        imsi: item.imsi,
+                        operator: item.serv_isp || item.operator,
+                        networkType: item.network_type || item.conn_type || item.networkType,
+                        cellId: item.cgi || item.cellId,
+                        location: item.loc || item.location,
+                        city: item.city,
+                        deviceModel: item.device_model || item.deviceModel,
+                        firstTime: Number(item.start_time || item.firstTime),
+                        lastTime: Number(item.start_time || item.firstTime) + (Number(item.duration) || 0),
+                        visitPoints: [], // 事件数据没有 visitPoints
+                        // 字段赋值：Type Event 有 EventCount，ActiveHours 为 null
+                        activeHours: null,
+                        eventCount: 1
+                    };
+                } else {
+                    countLoc++;
+                    row = {
+                        dataType: 'LOCATION',
+                        subscriberId: item.subscriberId || item.subscriber_id,
+                        imsi: item.imsi,
+                        operator: item.operator,
+                        networkType: item.networkType,
+                        cellId: item.cellId,
+                        location: item.location,
+                        city: item.city,
+                        deviceModel: item.deviceModel,
+                        firstTime: Number(item.firstTime),
+                        lastTime: Number(item.lastTime),
+                        visitPoints: item.visitPoints || [],
+                        // 字段赋值：Type Location 有 ActiveHours (去重数)，EventCount 为 null
+                        activeHours: (item.visitPoints && Array.isArray(item.visitPoints)) ? item.visitPoints.length : 0,
+                        eventCount: null
+                    };
+                }
+                return row;
+            });
+
+            return { locCount: countLoc, evtCount: countEvt };
+        }
+
+        function switchMode(mode) {
+            currentMode = mode;
+            ['Raw', 'Flat', 'Group'].forEach(k => {
+                const btn = document.getElementById(`btnMode${k}`);
+                if (k.toLowerCase() === mode) btn.classList.add('active');
+                else btn.classList.remove('active');
+            });
+
+            const container = document.getElementById('dynamicBtns');
+            container.innerHTML = '';
+
+            if (mode === 'raw') {
+                gridApi.setGridOption('columnDefs', rawCols);
+                gridApi.setGridOption('rowData', globalRawData);
+                gridApi.setGridOption('groupIncludeFooter', false);
+                document.getElementById('statusInfo').innerText = `明细: ${globalRawData.length} 行`;
+            }
+            else if (mode === 'flat') {
+                const flatData = calcFlatData(globalRawData);
+                gridApi.setGridOption('columnDefs', flatCols);
+                gridApi.setGridOption('rowData', flatData);
+                gridApi.setGridOption('groupIncludeFooter', false);
+                container.innerHTML = `<button class="btn-action" onclick="gridApi.exportDataAsCsv()">📤 导出 CSV</button>`;
+                document.getElementById('statusInfo').innerText = `聚合: ${flatData.length} 用户`;
+            }
+            else if (mode === 'group') {
+                gridApi.setGridOption('columnDefs', groupCols);
+                gridApi.setGridOption('rowData', globalRawData);
+                gridApi.setGridOption('groupIncludeFooter', true);
+                gridApi.setGridOption('groupDefaultExpanded', 0);
+                container.innerHTML = `
+                    <button class="btn-action" onclick="gridApi.expandAll()">➕ 展开</button>
+                    <button class="btn-action" onclick="gridApi.collapseAll()">➖ 折叠</button>
+                `;
+                document.getElementById('statusInfo').innerText = `分组视图`;
+            }
+        }
+
+        function closeModal() {
+            document.getElementById('recalcModal').style.display = 'none';
+        }
+
+        function showModal(html) {
+            document.getElementById('modalBody').innerHTML = html;
+            document.getElementById('recalcModal').style.display = 'flex';
+        }
+
+        function calcSelection() {
+            const rows = gridApi.getSelectedRows();
+            if (!rows || rows.length < 1) { alert("请至少选择一行数据"); return; }
+
+            let minT = Infinity, maxT = -1;
+            let locPoints = new Set();
+            let evtCount = 0;
+
+            rows.forEach(r => {
+                const ft = Number(r.firstTime);
+                const lt = Number(r.lastTime);
+                if (ft < minT && ft > 0) minT = ft;
+                if (lt > maxT) maxT = lt;
+
+                // Logic for Location Data: Merge visitPoints
+                if (Array.isArray(r.visitPoints)) {
+                    r.visitPoints.forEach(p => locPoints.add(p));
+                }
+
+                // Logic for Event Data: Count events
+                if (r.dataType === 'EVENT') {
+                    evtCount++;
+                } else if (typeof r.eventCount === 'number') {
+                    // For Flat/Group rows aggregated from Event Data
+                    evtCount += r.eventCount;
+                }
+            });
+
+            const fmtTime = (t) => {
+                if (t === Infinity || t === -1) return '-';
+                return timeFmt({ value: t });
+            };
+
+            const visitPointsArr = Array.from(locPoints).sort((a, b) => a - b);
+
+            // Dynamic Display based on Global Data Type
+            let resultHtml = `
+                <div class="modal-result-item"><span class="result-label">选中行数:</span> <span class="result-val">${rows.length}</span></div>
+                <div class="modal-result-item"><span class="result-label">时间范围:</span> <span class="result-val">${fmtTime(minT)} ~ ${fmtTime(maxT)}</span></div>
+            `;
+
+            // Show Active Hours only if dataset has Location Data
+            if (globalStats.locCount > 0) {
+                resultHtml += `
+                    <div class="modal-result-item"><span class="result-label">活跃小时数:</span> <span class="result-val result-val-big">${locPoints.size}</span> <span style="font-size:12px;color:#999">(VisistCount / 去重)</span></div>
+                 `;
+            }
+
+            // Show Event Count only if dataset has Event Data
+            if (globalStats.evtCount > 0) {
+                resultHtml += `
+                    <div class="modal-result-item"><span class="result-label">活动事件计数:</span> <span class="result-val result-val-big">${evtCount}</span> <span style="font-size:12px;color:#999">(Event Count / 累加)</span></div>
+                 `;
+            }
+
+            // Show Point List only if Location Data exists
+            if (globalStats.locCount > 0) {
+                resultHtml += `
+                    <div class="modal-result-item" style="margin-top:15px">
+                        <span class="result-label">合并时间点 (${visitPointsArr.length}):</span>
+                        <div class="result-list" style="user-select:all">${visitPointsArr.join(', ')}</div>
+                    </div>
+                `;
+            }
+
+            showModal(resultHtml);
+        }
+
+        // JS 计算 Flat Data
+        function calcFlatData(data) {
+            const groups = {};
+            data.forEach(row => {
+                const sid = row.subscriberId;
+                if (!groups[sid]) groups[sid] = [];
+                groups[sid].push(row);
+            });
+
+            return Object.keys(groups).map(sid => {
+                const rows = groups[sid];
+
+                // Last Value
+                let maxTime = -1; let lastRow = rows[0];
+                let locPoints = new Set();
+                let evtCount = 0;
+                let hasLoc = false;
+                let hasEvt = false;
+
+                rows.forEach(r => {
+                    if (r.lastTime > maxTime) { maxTime = r.lastTime; lastRow = r; }
+
+                    if (r.dataType === 'LOCATION') {
+                        hasLoc = true;
+                        if (Array.isArray(r.visitPoints)) {
+                            r.visitPoints.forEach(p => locPoints.add(p));
+                        }
+                    }
+                    if (r.dataType === 'EVENT') {
+                        hasEvt = true;
+                        evtCount += 1;
+                    }
+                });
+
+                const minTime = Math.min(...rows.map(r => r.firstTime));
+                const maxEndTime = Math.max(...rows.map(r => r.lastTime));
+                const allPoints = new Set(locPoints);
+
+                return {
+                    subscriberId: sid,
+                    operator: lastRow.operator, networkType: lastRow.networkType,
+                    cellId: lastRow.cellId, location: lastRow.location, city: lastRow.city,
+                    imsi: lastRow.imsi, deviceModel: lastRow.deviceModel,
+
+                    firstTime: minTime, lastTime: maxEndTime,
+
+                    // 如果该用户没有 Location 数据，activeHours 为 null
+                    // 如果该用户没有 Event 数据，eventCount 为 null
+                    activeHours: hasLoc ? locPoints.size : null,
+                    eventCount: hasEvt ? evtCount : null,
+
+                    visitPoints: Array.from(allPoints).sort((a, b) => a - b)
+                };
+            });
+        }
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Geohash 测试</title>
+</head>
+<body>
+    <h2>Geohash ws0ee 解码测试</h2>
+    <pre id="result"></pre>
+    <script>
+        const BASE32 = "0123456789bcdefghjkmnpqrstuvwxyz";
+
+        function decodeGeohash(geohash) {
+            let is_even = true;
+            let lat = [-90.0, 90.0], lon = [-180.0, 180.0];
+            for (let i = 0; i < geohash.length; i++) {
+                let c = geohash.charAt(i);
+                let cd = BASE32.indexOf(c);
+                for (let j = 0; j < 5; j++) {
+                    let mask = 1 << (4 - j);
+                    if (is_even) refine(lon, cd, mask); else refine(lat, cd, mask);
+                    is_even = !is_even;
+                }
+            }
+            return [lat[0], lon[0], lat[1], lon[1]];
+        }
+
+        function refine(interval, cd, mask) {
+            if (cd & mask) interval[0] = (interval[0] + interval[1]) / 2;
+            else interval[1] = (interval[0] + interval[1]) / 2;
+        }
+
+        // 测试 ws0ee
+        const result = decodeGeohash("ws0ee");
+        const output = `
+Geohash: ws0ee
+解码结果 (lat_min, lon_min, lat_max, lon_max):
+[${result[0].toFixed(6)}, ${result[1].toFixed(6)}, ${result[2].toFixed(6)}, ${result[3].toFixed(6)}]
+
+边界框:
+- 西南角 (SW): [${result[0].toFixed(6)}, ${result[1].toFixed(6)}]
+- 东北角 (NE): [${result[2].toFixed(6)}, ${result[3].toFixed(6)}]
+
+中心点:
+- 经度: ${((result[1] + result[3]) / 2).toFixed(6)}
+- 纬度: ${((result[0] + result[2]) / 2).toFixed(6)}
+- 中心: [${((result[1] + result[3]) / 2).toFixed(6)}, ${((result[0] + result[2]) / 2).toFixed(6)}]
+
+测试定位点:
+- 120.15586, 30.27439
+
+距离分析:
+- Geohash 中心: [${((result[1] + result[3]) / 2).toFixed(6)}, ${((result[0] + result[2]) / 2).toFixed(6)}]
+- 定位点: [120.155860, 30.274390]
+- 经度差: ${((result[1] + result[3]) / 2 - 120.15586).toFixed(6)} 度
+- 纬度差: ${((result[0] + result[2]) / 2 - 30.27439).toFixed(6)} 度
+
+定位点是否在 Geohash 区域内:
+- 经度范围: ${result[1].toFixed(6)} ~ ${result[3].toFixed(6)}, 120.15586 是否在内: ${120.15586 >= result[1] && 120.15586 <= result[3]}
+- 纬度范围: ${result[0].toFixed(6)} ~ ${result[2].toFixed(6)}, 30.27439 是否在内: ${30.27439 >= result[0] && 30.27439 <= result[2]}
+        `;
+
+        document.getElementById('result').textContent = output;
+        console.log(output);
+    </script>
+</body>
+</html>

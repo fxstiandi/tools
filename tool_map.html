@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SQL Geohash 工具 (标记管理版)</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        /* 全局样式 */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            margin: 0;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            box-sizing: border-box;
+            background-color: #f5f7fa;
+        }
+
+        /* 顶部控制栏 */
+        .controls {
+            display: grid;
+            grid-template-columns: 2fr 1.5fr 1fr;
+            gap: 12px;
+            margin-bottom: 12px;
+            flex-shrink: 0;
+        }
+
+        .panel {
+            background: white;
+            padding: 12px;
+            border-radius: 6px;
+            border: 1px solid #e1e4e8;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+        }
+
+        .panel-header {
+            margin-bottom: 6px;
+        }
+
+        label {
+            font-weight: 700;
+            font-size: 13px;
+            color: #333;
+            display: block;
+            margin-bottom: 4px;
+        }
+
+        .desc {
+            font-size: 12px;
+            color: #666;
+            margin-bottom: 6px;
+        }
+
+        textarea {
+            width: 100%;
+            height: 50px;
+            padding: 6px;
+            border: 1px solid #dcdfe6;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 12px;
+            resize: vertical;
+            box-sizing: border-box;
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 6px;
+            border: 1px solid #dcdfe6;
+            border-radius: 4px;
+            box-sizing: border-box;
+            font-family: monospace;
+            font-size: 13px;
+        }
+
+        /* 按钮组样式 */
+        .btn-group {
+            display: flex;
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        button {
+            flex: 1;
+            padding: 7px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 12px;
+            transition: opacity 0.2s;
+            white-space: nowrap;
+        }
+
+        button:hover {
+            opacity: 0.9;
+        }
+
+        .btn-primary {
+            background-color: #007bff;
+            color: white;
+        }
+
+        .btn-warning {
+            background-color: #ff9800;
+            color: white;
+        }
+
+        .btn-secondary {
+            background-color: #909399;
+            color: white;
+        }
+
+        .btn-danger-link {
+            background-color: transparent;
+            color: #ff4d4f;
+            border: 1px solid #ff4d4f;
+            margin-top: 0;
+        }
+
+        .btn-danger-link:hover {
+            background-color: #fff1f0;
+        }
+
+        /* 地图容器 */
+        #map-container {
+            position: relative;
+            flex: 1;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            background: #eee;
+        }
+
+        /* --- 自定义 Popup 样式 --- */
+        .leaflet-popup-content-wrapper {
+            padding: 0;
+            border-radius: 4px;
+            overflow: hidden;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.15);
+        }
+
+        .leaflet-popup-content {
+            margin: 0 !important;
+            width: 280px !important;
+        }
+
+        .leaflet-popup-tip-container {
+            display: none;
+        }
+
+        .leaflet-popup-close-button {
+            display: none;
+        }
+
+        .custom-popup-content {
+            padding: 12px;
+            font-family: monospace;
+            font-size: 12px;
+            color: #333;
+            background: rgba(255, 255, 255, 0.98);
+            cursor: text;
+            user-select: text;
+        }
+
+        .pp-close {
+            position: absolute;
+            top: 8px;
+            right: 10px;
+            cursor: pointer;
+            color: #bbb;
+            font-size: 18px;
+            font-weight: bold;
+            z-index: 999;
+            user-select: none;
+        }
+
+        .pp-close:hover {
+            color: #d32f2f;
+        }
+
+        .pp-row {
+            margin-bottom: 6px;
+            display: flex;
+            align-items: baseline;
+        }
+
+        .pp-label {
+            color: #999;
+            width: 60px;
+            flex-shrink: 0;
+            user-select: none;
+            font-size: 12px;
+        }
+
+        .pp-val {
+            color: #333;
+            font-weight: 700;
+            word-break: break-all;
+            font-size: 13px;
+        }
+
+        .pp-sep {
+            border-top: 1px dashed #eee;
+            margin: 10px 0;
+        }
+
+        .pp-title-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 8px;
+        }
+
+        .pp-title {
+            color: #ff5722;
+            font-weight: 800;
+            font-size: 14px;
+        }
+
+        .pp-badge {
+            background: #ffe0b2;
+            color: #e65100;
+            font-size: 10px;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        .pp-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px 10px;
+            font-size: 12px;
+        }
+
+        .grid-item {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .grid-lbl {
+            color: #999;
+            font-size: 10px;
+            margin-bottom: 2px;
+            user-select: none;
+        }
+
+        .grid-v {
+            color: #333;
+            font-weight: 600;
+        }
+
+        /* 删除按钮样式 */
+        .pp-btn-delete {
+            display: block;
+            width: 100%;
+            text-align: center;
+            padding: 6px 0;
+            margin-top: 10px;
+            border-top: 1px solid #eee;
+            color: #ff4d4f;
+            cursor: pointer;
+            font-weight: bold;
+            background: #fff;
+            transition: background 0.2s;
+            user-select: none;
+            /* 按钮文字不可选 */
+        }
+
+        .pp-btn-delete:hover {
+            background: #fff1f0;
+        }
+
+        .leaflet-control-layers-list {
+            font-family: -apple-system, sans-serif;
+            font-size: 13px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="controls">
+        <div class="panel">
+            <div class="panel-header">
+                <label>1. SQL 解析</label>
+                <div class="desc">粘贴 SQL, 按 <b>Ctrl+Enter</b> 绘制</div>
+                <textarea id="sqlInput" placeholder="pointInPolygon(...)" onkeydown="handleSqlKey(event)"></textarea>
+            </div>
+            <div class="btn-group">
+                <button class="btn-primary" onclick="parseAndDrawSql()">解析并绘制</button>
+                <button class="btn-secondary" style="flex: 0 0 60px;" onclick="clearSqlOnly()">清除</button>
+            </div>
+        </div>
+
+        <div class="panel">
+            <div class="panel-header">
+                <label>2. Geohash</label>
+                <div class="desc">逗号分隔，按 <b>Enter</b> 显示</div>
+                <input type="text" id="geohashInput" placeholder="wtw3s, wtw3sq" onkeydown="handleGeohashKey(event)">
+            </div>
+            <div class="btn-group">
+                <button class="btn-warning" onclick="drawGeohashFromInput()">显示区域</button>
+                <button class="btn-secondary" style="flex: 0 0 60px;" onclick="clearGeohashOnly()">清除</button>
+            </div>
+        </div>
+
+        <div class="panel">
+            <div class="panel-header">
+                <label>3. 坐标定位</label>
+                <div class="desc">Lon, Lat 按 <b>Enter</b> 定位</div>
+                <input type="text" id="pointInput" placeholder="121.47, 31.23" onkeydown="handlePointInput(event)">
+            </div>
+            <div class="btn-group">
+                <button class="btn-primary" onclick="triggerPointInput()">定位</button>
+                <button class="btn-secondary" style="flex: 0 0 60px;" onclick="clearMarkersOnly()">清除</button>
+            </div>
+        </div>
+    </div>
+
+    <div style="margin-bottom: 12px; text-align: center; display: flex; gap: 10px; justify-content: center; align-items: center;">
+        <button class="btn-primary" onclick="showAllLayers()" style="padding: 8px 20px; font-size: 13px; background-color: #28a745;">📍
+            显示全部图层</button>
+        <button class="btn-danger-link" onclick="clearAllLayers()" style="padding: 8px 20px; font-size: 13px;">🗑
+            清除全部图层</button>
+        <label style="display: flex; align-items: center; gap: 5px; font-size: 12px; margin: 0; cursor: pointer;">
+            <input type="checkbox" id="autoFitBounds" checked style="width: auto; margin: 0;">
+            <span>自动调整视野</span>
+        </label>
+        <span id="layerCount" style="font-size: 12px; color: #666; font-weight: 600;"></span>
+    </div>
+
+    <div id="map-container">
+        <div id="map"></div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // 定义地图源
+        var cartoLight = L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', { attribution: '&copy; CARTO', subdomains: 'abcd', maxZoom: 20 });
+        var cartoDark = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { attribution: '&copy; CARTO', subdomains: 'abcd', maxZoom: 20 });
+        var esriSat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { attribution: 'Tiles &copy; Esri' });
+        var osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap' });
+
+        var map = L.map('map', { center: [31.2304, 121.4737], zoom: 12, layers: [cartoLight] });
+
+        L.control.layers({ "浅色 (Light)": cartoLight, "深色 (Dark)": cartoDark, "卫星 (Satellite)": esriSat, "标准 (OSM)": osm }).addTo(map);
+
+        var sqlLayer = L.featureGroup().addTo(map);
+        var geohashLayer = L.featureGroup().addTo(map);
+        var markerLayer = L.featureGroup().addTo(map);
+        const sqlColors = ['#2979FF', '#651FFF', '#00E676', '#FF9100'];
+
+        // --- 键盘事件 ---
+        function handleSqlKey(e) { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') parseAndDrawSql(); }
+        function handleGeohashKey(e) { if (e.key === 'Enter') drawGeohashFromInput(); }
+        function handlePointInput(e) { if (e.key === 'Enter') triggerPointInput(); }
+
+        // --- 核心交互优化：冻结地图以允许复制 ---
+        map.on('popupopen', function (e) {
+            var popupEl = e.popup.getElement();
+            if (popupEl) {
+                // 当鼠标悬停在弹窗上时，禁用地图拖动，确保可以复制文字
+                L.DomEvent.on(popupEl, 'mouseover', function () {
+                    map.dragging.disable(); map.scrollWheelZoom.disable(); map.doubleClickZoom.disable();
+                });
+                // 移出时恢复
+                L.DomEvent.on(popupEl, 'mouseout', function () {
+                    map.dragging.enable(); map.scrollWheelZoom.enable(); map.doubleClickZoom.enable();
+                });
+
+                // 绑定删除按钮事件
+                // 标记点删除
+                var deleteMarkerBtn = popupEl.querySelector('.js-delete-marker');
+                if (deleteMarkerBtn) {
+                    L.DomEvent.on(deleteMarkerBtn, 'click', function () {
+                        markerLayer.removeLayer(e.popup._source);
+                        map.closePopup();
+                        updateLayerCount();
+                    });
+                }
+
+                // Geohash 区域删除
+                var deleteGeohashBtn = popupEl.querySelector('.js-delete-geohash');
+                if (deleteGeohashBtn) {
+                    L.DomEvent.on(deleteGeohashBtn, 'click', function () {
+                        geohashLayer.removeLayer(e.popup._source);
+                        map.closePopup();
+                        updateLayerCount();
+                    });
+                }
+
+                // SQL Polygon 删除
+                var deleteSqlBtn = popupEl.querySelector('.js-delete-sql');
+                if (deleteSqlBtn) {
+                    L.DomEvent.on(deleteSqlBtn, 'click', function () {
+                        sqlLayer.removeLayer(e.popup._source);
+                        map.closePopup();
+                        updateLayerCount();
+                    });
+                }
+            }
+        });
+        map.on('popupclose', function () { map.dragging.enable(); map.scrollWheelZoom.enable(); });
+
+
+        // =========================================================
+        //  点击地图 -> 添加标记 (替代原来的仅弹窗逻辑)
+        // =========================================================
+        map.on('click', function (e) {
+            addMarkerAt(e.latlng);
+        });
+
+        // 添加标记的核心函数
+        function addMarkerAt(latlng, shouldOpenPopup) {
+            // 默认值：如果未指定，则根据"自动调整视野"选项决定
+            if (shouldOpenPopup === undefined) {
+                shouldOpenPopup = document.getElementById('autoFitBounds').checked;
+            }
+
+            // 创建可拖拽的 Marker
+            var marker = L.marker(latlng, { draggable: true }).addTo(markerLayer);
+
+            // 生成内容
+            var content = generatePopupContent(latlng);
+
+            // 绑定弹窗
+            marker.bindPopup(content, {
+                autoPan: shouldOpenPopup,  // 只有在自动调整视野时才允许自动平移
+                autoPanPadding: [50, 50],
+                closeButton: false,
+                minWidth: 280
+            });
+
+            // 只有在允许的情况下才立即打开
+            if (shouldOpenPopup) {
+                marker.openPopup();
+            }
+
+            // 监听拖拽结束事件，更新弹窗内容
+            marker.on('dragend', function (e) {
+                var newLatLng = e.target.getLatLng();
+                e.target.setPopupContent(generatePopupContent(newLatLng));
+                e.target.openPopup();
+            });
+
+            // 更新图层计数
+            updateLayerCount();
+        }
+
+        // 生成弹窗 HTML 内容
+        function generatePopupContent(latlng) {
+            var lat = latlng.lat, lng = latlng.lng;
+            var pointStr = `${lng.toFixed(6)}, ${lat.toFixed(6)}`;
+
+            var content = `
+                <div class="custom-popup-content">
+                    <div class="pp-close" onclick="map.closePopup()">×</div>
+                    <div class="pp-row">
+                        <div class="pp-label">POINT</div>
+                        <div class="pp-val" style="color:#007bff">${pointStr}</div>
+                    </div>
+            `;
+
+            // 检查该点是否在某个 Geohash 区域内
+            var foundGeo = null;
+            geohashLayer.eachLayer(l => { if (l.getBounds().contains(latlng)) foundGeo = l.geoData; });
+
+            if (foundGeo) {
+                var len = foundGeo.code.length;
+                content += `
+                    <div class="pp-sep"></div>
+                    <div class="pp-title-row">
+                        <span class="pp-title">${foundGeo.code}</span>
+                        <span class="pp-badge">LEVEL ${len}</span>
+                    </div>
+                    <div class="pp-row" style="margin-bottom:8px">
+                        <div class="pp-label">CENTER</div>
+                        <div class="pp-val">${fmt(foundGeo.center)}</div>
+                    </div>
+                    <div class="pp-grid">
+                        <div class="grid-item"><span class="grid-lbl">NW</span><span class="grid-v">${fmt(foundGeo.nw)}</span></div>
+                        <div class="grid-item"><span class="grid-lbl">NE</span><span class="grid-v">${fmt(foundGeo.ne)}</span></div>
+                        <div class="grid-item"><span class="grid-lbl">SW</span><span class="grid-v">${fmt(foundGeo.sw)}</span></div>
+                        <div class="grid-item"><span class="grid-lbl">SE</span><span class="grid-v">${fmt(foundGeo.se)}</span></div>
+                    </div>
+                `;
+            }
+
+            // 添加删除按钮
+            content += `
+                <div class="pp-btn-delete js-delete-marker">🗑 删除此标记</div>
+            </div>`; // Close custom-popup-content
+
+            return content;
+        }
+
+        // --- 坐标输入框逻辑 ---
+        function triggerPointInput() {
+            var val = document.getElementById('pointInput').value.replace('，', ',').split(',');
+            if (val.length === 2) {
+                var lon = parseFloat(val[0]), lat = parseFloat(val[1]);
+                if (!isNaN(lon) && !isNaN(lat)) {
+                    var latlng = L.latLng(lat, lon);
+                    // 只有在"自动调整视野"选项开启时才移动地图
+                    if (document.getElementById('autoFitBounds').checked) {
+                        map.setView(latlng, 13, { animate: true });
+                    }
+                    addMarkerAt(latlng); // 添加标记
+                } else {
+                    alert("坐标格式错误");
+                }
+            }
+        }
+
+        function clearMarkersOnly() {
+            markerLayer.clearLayers();
+            map.closePopup();
+            updateLayerCount();
+        }
+
+        // --- 清除全部图层 ---
+        function clearAllLayers() {
+            sqlLayer.clearLayers();
+            geohashLayer.clearLayers();
+            markerLayer.clearLayers();
+            map.closePopup();
+            updateLayerCount();
+        }
+
+        // --- 显示全部图层 ---
+        function showAllLayers() {
+            var allLayers = [];
+            
+            // 收集所有图层的边界
+            sqlLayer.eachLayer(function(layer) {
+                if (layer.getBounds) allLayers.push(layer);
+            });
+            geohashLayer.eachLayer(function(layer) {
+                if (layer.getBounds) allLayers.push(layer);
+            });
+            markerLayer.eachLayer(function(layer) {
+                if (layer.getLatLng) allLayers.push(layer);
+            });
+
+            if (allLayers.length === 0) {
+                alert("地图上没有任何图层");
+                return;
+            }
+
+            // 创建一个包含所有图层的边界
+            var bounds = L.latLngBounds();
+            allLayers.forEach(function(layer) {
+                if (layer.getBounds) {
+                    bounds.extend(layer.getBounds());
+                } else if (layer.getLatLng) {
+                    bounds.extend(layer.getLatLng());
+                }
+            });
+
+            // 调整地图视野以显示所有图层
+            map.fitBounds(bounds, { padding: [50, 50] });
+        }
+
+        // --- 更新图层计数 ---
+        function updateLayerCount() {
+            var sqlCount = 0, geoCount = 0, markerCount = 0;
+            sqlLayer.eachLayer(function() { sqlCount++; });
+            geohashLayer.eachLayer(function() { geoCount++; });
+            markerLayer.eachLayer(function() { markerCount++; });
+            
+            var total = sqlCount + geoCount + markerCount;
+            var countEl = document.getElementById('layerCount');
+            if (total === 0) {
+                countEl.textContent = '';
+            } else {
+                var parts = [];
+                if (sqlCount > 0) parts.push(`SQL: ${sqlCount}`);
+                if (geoCount > 0) parts.push(`Geo: ${geoCount}`);
+                if (markerCount > 0) parts.push(`标记: ${markerCount}`);
+                countEl.textContent = `当前图层 [${parts.join(', ')}] 共 ${total} 个`;
+            }
+        }
+
+        // 初始化时更新图层计数
+        updateLayerCount();
+
+        // --- 通用辅助 ---
+        function fmt(arr) { return `${arr[1].toFixed(6)},${arr[0].toFixed(6)}`; }
+
+        // --- Geohash 逻辑 ---
+        const BASE32 = "0123456789bcdefghjkmnpqrstuvwxyz";
+        function decodeGeohash(geohash) {
+            let is_even = true;
+            let lat = [-90.0, 90.0], lon = [-180.0, 180.0];
+            for (let i = 0; i < geohash.length; i++) {
+                let c = geohash.charAt(i);
+                let cd = BASE32.indexOf(c);
+                for (let j = 0; j < 5; j++) {
+                    let mask = 1 << (4 - j);
+                    if (is_even) refine(lon, cd, mask); else refine(lat, cd, mask);
+                    is_even = !is_even;
+                }
+            }
+            return [lat[0], lon[0], lat[1], lon[1]];
+        }
+        function refine(interval, cd, mask) {
+            if (cd & mask) interval[0] = (interval[0] + interval[1]) / 2;
+            else interval[1] = (interval[0] + interval[1]) / 2;
+        }
+
+        function drawGeohashFromInput() {
+            var val = document.getElementById('geohashInput').value;
+            if (!val.trim()) return;
+            // 不清空已有图层，直接追加新图层
+            map.closePopup();
+
+            var list = val.replace(/，/g, ',').split(',');
+            var count = 0;
+            var newBounds = null;
+            list.forEach(h => {
+                h = h.trim(); if (!h) return;
+                try {
+                    var b = decodeGeohash(h);
+                    var bounds = [[b[0], b[1]], [b[2], b[3]]];
+                    var rect = L.rectangle(bounds, {
+                        color: "#ff5722",
+                        weight: 2,
+                        dashArray: '6, 4',
+                        fillColor: "#ff5722",
+                        fillOpacity: 0.15
+                    });
+                    rect.geoData = {
+                        code: h, center: [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2],
+                        nw: [b[2], b[1]], ne: [b[2], b[3]], se: [b[0], b[3]], sw: [b[0], b[1]]
+                    };
+
+                    // 为 Geohash 区域添加点击弹窗和删除功能
+                    var geoPopupContent = generateGeohashPopupContent(rect.geoData);
+                    rect.bindPopup(geoPopupContent, {
+                        autoPan: true,
+                        autoPanPadding: [50, 50],
+                        closeButton: false,
+                        minWidth: 280
+                    });
+
+                    geohashLayer.addLayer(rect);
+
+                    // 计算边界
+                    if (!newBounds) {
+                        newBounds = L.latLngBounds(bounds);
+                    } else {
+                        newBounds.extend(bounds);
+                    }
+                    count++;
+                } catch (e) {
+                    console.error('Failed to decode geohash:', h, e);
+                }
+            });
+            // 只有在"自动调整视野"选项开启时才调整视野
+            if (count > 0 && newBounds && document.getElementById('autoFitBounds').checked) {
+                map.fitBounds(newBounds);
+            }
+            updateLayerCount();
+        }
+
+        // 生成 Geohash 弹窗内容
+        function generateGeohashPopupContent(geoData) {
+            var content = `
+                <div class="custom-popup-content">
+                    <div class="pp-close" onclick="map.closePopup()">×</div>
+                    <div class="pp-title-row">
+                        <span class="pp-title">${geoData.code}</span>
+                        <span class="pp-badge">LEVEL ${geoData.code.length}</span>
+                    </div>
+                    <div class="pp-row" style="margin-bottom:8px">
+                        <div class="pp-label">CENTER</div>
+                        <div class="pp-val">${fmt(geoData.center)}</div>
+                    </div>
+                    <div class="pp-grid">
+                        <div class="grid-item"><span class="grid-lbl">NW</span><span class="grid-v">${fmt(geoData.nw)}</span></div>
+                        <div class="grid-item"><span class="grid-lbl">NE</span><span class="grid-v">${fmt(geoData.ne)}</span></div>
+                        <div class="grid-item"><span class="grid-lbl">SW</span><span class="grid-v">${fmt(geoData.sw)}</span></div>
+                        <div class="grid-item"><span class="grid-lbl">SE</span><span class="grid-v">${fmt(geoData.se)}</span></div>
+                    </div>
+                    <div class="pp-btn-delete js-delete-geohash">🗑 删除此区域</div>
+                </div>
+            `;
+            return content;
+        }
+
+        function clearGeohashOnly() { geohashLayer.clearLayers(); map.closePopup(); updateLayerCount(); }
+
+        // --- SQL 逻辑 ---
+        function parseAndDrawSql() {
+            var val = document.getElementById('sqlInput').value;
+            if (!val.trim()) return;
+            // 不清空已有图层，直接追加新图层
+            var matches = val.match(/\[(.*?)\]/gs);
+            if (!matches) { alert("无坐标数组"); return; }
+            var count = 0;
+            var newBounds = null;
+            matches.forEach((str, i) => {
+                var regex = /\(\s*([\d\.]+)\s*,\s*([\d\.]+)\s*\)/g;
+                var m, latLngs = [];
+                while ((m = regex.exec(str)) !== null) latLngs.push([parseFloat(m[2]), parseFloat(m[1])]);
+                if (latLngs.length > 2) {
+                    var colorIndex = sqlLayer.getLayers().length % sqlColors.length;
+                    var poly = L.polygon(latLngs, {
+                        color: sqlColors[colorIndex],
+                        weight: 2,
+                        fillOpacity: 0.25
+                    });
+
+                    // 为 SQL Polygon 添加点击弹窗和删除功能
+                    var sqlPopupContent = generateSqlPolygonPopupContent(latLngs, sqlColors[colorIndex]);
+                    poly.bindPopup(sqlPopupContent, {
+                        autoPan: true,
+                        autoPanPadding: [50, 50],
+                        closeButton: false,
+                        minWidth: 280
+                    });
+
+                    sqlLayer.addLayer(poly);
+
+                    // 计算边界
+                    var polyBounds = poly.getBounds();
+                    if (!newBounds) {
+                        newBounds = polyBounds;
+                    } else {
+                        newBounds.extend(polyBounds);
+                    }
+                    count++;
+                }
+            });
+            // 只有在"自动调整视野"选项开启时才调整视野
+            if (count > 0 && newBounds && document.getElementById('autoFitBounds').checked) {
+                map.fitBounds(newBounds);
+            }
+            updateLayerCount();
+        }
+
+        // 生成 SQL Polygon 弹窗内容
+        function generateSqlPolygonPopupContent(latLngs, color) {
+            var pointsStr = latLngs.map(ll => `(${ll[1].toFixed(6)}, ${ll[0].toFixed(6)})`).join('<br>');
+            var content = `
+                <div class="custom-popup-content">
+                    <div class="pp-close" onclick="map.closePopup()">×</div>
+                    <div class="pp-title-row">
+                        <span class="pp-title" style="color:${color}">SQL Polygon</span>
+                        <span class="pp-badge">${latLngs.length} POINTS</span>
+                    </div>
+                    <div class="pp-row" style="margin-bottom:8px; max-height:150px; overflow-y:auto;">
+                        <div class="pp-label">坐标</div>
+                        <div class="pp-val" style="font-size:11px;">${pointsStr}</div>
+                    </div>
+                    <div class="pp-btn-delete js-delete-sql">🗑 删除此多边形</div>
+                </div>
+            `;
+            return content;
+        }
+
+        function clearSqlOnly() { sqlLayer.clearLayers(); map.closePopup(); updateLayerCount(); }
+    </script>
+</body>
+
+</html>

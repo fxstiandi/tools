@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <title>智能 Bounding Box 地图演示</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  >
+  <style>
+    :root {
+      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: #0f172a;
+      background-color: #f7fafc;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 12px;
+      background: linear-gradient(135deg, #eef2ff 0%, #f8fafc 50%, #fef2f2 100%);
+      min-height: 100vh;
+    }
+
+    .app {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: stretch;
+    }
+
+    .control-panel {
+      flex: 0 0 400px;
+      background: rgba(255, 255, 255, 0.95);
+      border-radius: 16px;
+      padding: 12px 14px;
+      box-shadow: 0 20px 60px rgba(15, 23, 42, 0.15);
+      border: 1px solid rgba(15, 23, 42, 0.05);
+      max-height: calc(100vh - 24px);
+      overflow-y: auto;
+    }
+
+    .control-panel::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .control-panel::-webkit-scrollbar-thumb {
+      background: rgba(15, 23, 42, 0.18);
+      border-radius: 999px;
+    }
+
+    .map-panel {
+      flex: 1;
+      min-width: 360px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #mapWrapper {
+      width: 900px;
+      height: 480px;
+      border-radius: 18px;
+      box-shadow:
+        0 30px 80px rgba(15, 23, 42, 0.25),
+        inset 0 0 0 1px rgba(15, 23, 42, 0.05);
+      background: #fff;
+      position: relative;
+      overflow: hidden;
+      border: 1px solid rgba(2, 132, 199, 0.1);
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+      border-radius: 16px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 1.4rem;
+    }
+
+    p {
+      margin: 0 0 8px;
+      color: #475569;
+      line-height: 1.4;
+    }
+
+    label {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: #0f172a;
+    }
+
+    input,
+    textarea,
+    select,
+    button {
+      width: 100%;
+      font-size: 0.95rem;
+      padding: 6px 9px;
+      border-radius: 8px;
+      border: 1px solid rgba(15, 23, 42, 0.12);
+      background: #fff;
+      color: inherit;
+      font-family: inherit;
+    }
+
+    textarea {
+      min-height: 100px;
+      resize: vertical;
+      line-height: 1.4;
+    }
+
+    button {
+      background: linear-gradient(135deg, #0284c7, #0ea5e9);
+      color: #fff;
+      font-weight: 600;
+      border: none;
+      cursor: pointer;
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+      margin-top: 6px;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 20px rgba(14, 165, 233, 0.35);
+    }
+
+    .inline-fields {
+      display: flex;
+      gap: 10px;
+    }
+
+    .inline-fields .field {
+      flex: 1;
+    }
+
+    small {
+      display: block;
+      margin-top: 4px;
+      color: #94a3b8;
+      font-size: 0.78rem;
+      line-height: 1.4;
+    }
+
+    .metrics-card {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 14px;
+      background: #f8fafc;
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      font-size: 0.9rem;
+      line-height: 1.5;
+    }
+
+    .metrics-card strong {
+      color: #0f172a;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 9px;
+      border-radius: 999px;
+      background: rgba(14, 165, 233, 0.1);
+      color: #0369a1;
+      font-weight: 600;
+      font-size: 0.85rem;
+      margin-right: 6px;
+    }
+
+    .preset-buttons {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .preset-buttons button {
+      width: 100%;
+      border: 1px solid rgba(14, 165, 233, 0.35);
+      background: rgba(14, 165, 233, 0.08);
+      color: #0369a1;
+      box-shadow: none;
+      margin: 0;
+    }
+
+    .preset-buttons button:hover {
+      background: rgba(14, 165, 233, 0.15);
+      transform: none;
+    }
+
+    .preset-description {
+      margin-top: 4px;
+      color: #64748b;
+      font-size: 0.85rem;
+      min-height: 28px;
+    }
+
+    .inline-fields.compact input {
+      padding-left: 6px;
+      padding-right: 6px;
+    }
+
+    .cluster-icon {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 999px;
+      background: rgba(14, 165, 233, 0.95);
+      color: #fff;
+      font-weight: 700;
+      border: 2px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 6px 16px rgba(14, 165, 233, 0.35);
+      font-size: 0.85rem;
+    }
+
+    .cluster-icon span {
+      padding: 0 4px;
+    }
+
+    .leaflet-control-fit button {
+      width: 34px;
+      height: 34px;
+      border: none;
+      background: #fff;
+      color: #0f172a;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .leaflet-control-fit button:hover {
+      background: #e0f2fe;
+    }
+
+    .leaflet-control-fit svg {
+      width: 18px;
+      height: 18px;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      fill: none;
+    }
+
+    @media (max-width: 960px) {
+      .control-panel {
+        flex: 1 1 100%;
+      }
+
+      .map-panel {
+        flex: 1 1 100%;
+      }
+
+      #mapWrapper {
+        width: 100%;
+        height: 380px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <section class="control-panel">
+      <h1>智能定位与缩放 Demo</h1>
+      <p>
+        输入一组经纬度后，算法自动计算 Bounding Box，确定合适的缩放级别，并在只有单点的情况下回落到设定的最低缩放层级。
+        标记自动聚合，方便展示海量点位。
+      </p>
+
+      <label>快速场景</label>
+      <div class="preset-buttons">
+        <button type="button" data-preset="single">单点(最低级别)</button>
+        <button type="button" data-preset="eastCluster">华东集群</button>
+        <button type="button" data-preset="bayArea">粤港澳大湾区</button>
+        <button type="button" data-preset="southwest">西南走廊</button>
+        <button type="button" data-preset="chinaWide">全国站点</button>
+        <button type="button" data-preset="global">全球示例</button>
+        <button type="button" data-preset="overseas">跨洲多中心</button>
+      </div>
+      <div class="preset-description" id="presetDescription"></div>
+
+      <label for="minZoomInput">最低缩放级别</label>
+      <input id="minZoomInput" type="number" min="2" max="19" step="1" value="10">
+      <small title="快速场景不会自动改动该数值；多点时按 Bounding Box 计算，只有单点或极小范围时按这里的 level 展示。">仅当单点或极小范围才使用该 level</small>
+
+      <div class="inline-fields" style="margin-top: 8px;">
+        <div class="field">
+          <label for="mapWidthInput">地图宽度 (px)</label>
+          <input id="mapWidthInput" type="number" value="900" min="300">
+        </div>
+        <div class="field">
+          <label for="mapHeightInput">地图高度 (px)</label>
+          <input id="mapHeightInput" type="number" value="520" min="300">
+        </div>
+      </div>
+      <small title="尺寸实时改变，方便模拟不同终端展示效果。">用于模拟不同终端尺寸</small>
+
+      <div class="inline-fields compact" style="margin-top: 8px;">
+        <div class="field">
+          <label for="extraPointsInput">附加随机点数量</label>
+          <input id="extraPointsInput" type="number" min="0" max="20000" step="100" value="0">
+        </div>
+        <div class="field">
+          <label for="clusterRadiusInput">最大聚合半径 (公里)</label>
+          <input id="clusterRadiusInput" type="number" min="5" max="500" step="5" value="50">
+        </div>
+      </div>
+      <small title="附加点分布在现有点附近；聚合半径典型设置 30-80km">建议：附加点=1000，半径=30-80km</small>
+
+      <label for="pointsInput" style="margin-top: 10px;">点集合 (lat,lng,可选名称)</label>
+      <textarea id="pointsInput"></textarea>
+      <small title="每行“纬度,经度,名称”，可加入注释行（以 # 开头）。">格式：lat,lng,name，可用 # 注释</small>
+
+      <button id="applySettings" type="button">应用智能缩放</button>
+
+      <div class="metrics-card" id="metricsCard">
+        <div><span class="badge">当前缩放 <span id="zoomValue">-</span></span>
+          <span class="badge">点数量 <span id="pointCount">-</span></span>
+        </div>
+        <div style="margin-top: 6px;">
+          <strong>Bounding Box:</strong>
+          <div id="bboxValue">--</div>
+        </div>
+        <div style="margin-top: 6px;">
+          <strong>跨度(公里):</strong>
+          <div id="extentValue">--</div>
+        </div>
+        <div style="margin-top: 6px;">
+          <strong>地图尺寸:</strong>
+          <span id="sizeValue">--</span>
+        </div>
+        <div style="margin-top: 6px;">
+          <strong>逻辑:</strong>
+          <div id="logicValue">--</div>
+        </div>
+      </div>
+    </section>
+    <section class="map-panel">
+      <div id="mapWrapper">
+        <div id="map"></div>
+      </div>
+    </section>
+  </div>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+  ></script>
+  <script src="https://unpkg.com/supercluster@8.0.1/dist/supercluster.min.js"></script>
+  <script>
+
+    const DEFAULT_MIN_ZOOM = 10;
+    const MIN_ZOOM_RANGE = { min: 2, max: 19 };
+
+    const defaultPoints = [
+      { lat: 31.2304, lng: 121.4737, label: "上海-外滩" },
+      { lat: 30.2741, lng: 120.1551, label: "杭州-西湖" },
+      { lat: 32.0603, lng: 118.7969, label: "南京-新街口" },
+      { lat: 29.5630, lng: 106.5516, label: "重庆-解放碑" },
+      { lat: 39.9042, lng: 116.4074, label: "北京-天安门" }
+    ];
+
+    const randomInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+    const randomDelta = (spread) => (Math.random() - 0.5) * 2 * spread;
+    const randomSuffix = () => randomInt(10, 99);
+
+    function jitterPoint(point, spread) {
+      return {
+        lat: Number((point.lat + randomDelta(spread)).toFixed(4)),
+        lng: Number((point.lng + randomDelta(spread)).toFixed(4)),
+        label: `${point.label} #${randomSuffix()}`
+      };
+    }
+
+    function generateCluster(basePoints, spread, opts = {}) {
+      const { extraMin = 0, extraMax = 0, labelPrefix = "随机点" } = opts;
+      const jittered = basePoints.map((p) => jitterPoint(p, spread));
+      const extraCount = extraMax > extraMin ? randomInt(extraMin, extraMax) : extraMin;
+      if (extraCount <= 0 || !basePoints.length) {
+        return jittered;
+      }
+      const extras = Array.from({ length: extraCount }, () => {
+        const anchor = basePoints[randomInt(0, basePoints.length - 1)];
+        return {
+          lat: Number((anchor.lat + randomDelta(spread * 1.5)).toFixed(4)),
+          lng: Number((anchor.lng + randomDelta(spread * 1.5)).toFixed(4)),
+          label: `${labelPrefix} #${randomSuffix()}`
+        };
+      });
+      return jittered.concat(extras);
+    }
+
+    const presets = {
+      single: {
+        label: "单点 - 验证最低缩放",
+        size: { w: 540, h: 420 },
+        generator: () => [
+          jitterPoint({ lat: 23.1291, lng: 113.2644, label: "广州-花城广场" }, 0.04)
+        ]
+      },
+      eastCluster: {
+        label: "华东城市簇",
+        size: { w: 900, h: 520 },
+        generator: () =>
+          generateCluster(
+            [
+              { lat: 31.2304, lng: 121.4737, label: "上海" },
+              { lat: 30.5728, lng: 104.0668, label: "成都" },
+              { lat: 28.6829, lng: 115.8582, label: "南昌" },
+              { lat: 34.3416, lng: 108.9398, label: "西安" },
+              { lat: 29.5630, lng: 106.5516, label: "重庆" },
+              { lat: 28.2282, lng: 112.9389, label: "长沙" }
+            ],
+            0.35,
+            { extraMin: 2, extraMax: 5, labelPrefix: "扩展点" }
+          )
+      },
+      bayArea: {
+        label: "粤港澳大湾区密集",
+        size: { w: 780, h: 480 },
+        generator: () =>
+          generateCluster(
+            [
+              { lat: 23.1291, lng: 113.2644, label: "广州" },
+              { lat: 22.5431, lng: 114.0579, label: "深圳" },
+              { lat: 22.3193, lng: 114.1694, label: "香港" },
+              { lat: 22.1987, lng: 113.5439, label: "澳门" },
+              { lat: 22.2700, lng: 113.5767, label: "珠海" },
+              { lat: 23.0215, lng: 113.1214, label: "佛山" },
+              { lat: 23.0207, lng: 113.7518, label: "东莞" }
+            ],
+            0.18,
+            { extraMin: 4, extraMax: 8, labelPrefix: "湾区补点" }
+          )
+      },
+      southwest: {
+        label: "西南走廊节点",
+        size: { w: 960, h: 520 },
+        generator: () =>
+          generateCluster(
+            [
+              { lat: 30.5728, lng: 104.0668, label: "成都" },
+              { lat: 29.5630, lng: 106.5516, label: "重庆" },
+              { lat: 26.6470, lng: 106.6302, label: "贵阳" },
+              { lat: 25.0453, lng: 102.7097, label: "昆明" },
+              { lat: 22.8170, lng: 108.3669, label: "南宁" },
+              { lat: 29.6520, lng: 91.1721, label: "拉萨" }
+            ],
+            0.5,
+            { extraMin: 3, extraMax: 6, labelPrefix: "西南补点" }
+          )
+      },
+      chinaWide: {
+        label: "全国核心站点",
+        size: { w: 1000, h: 540 },
+        generator: () =>
+          generateCluster(
+            [
+              { lat: 31.2304, lng: 121.4737, label: "上海" },
+              { lat: 39.9042, lng: 116.4074, label: "北京" },
+              { lat: 22.5431, lng: 114.0579, label: "深圳" },
+              { lat: 30.5728, lng: 104.0668, label: "成都" },
+              { lat: 45.8038, lng: 126.5349, label: "哈尔滨" },
+              { lat: 29.5630, lng: 106.5516, label: "重庆" },
+              { lat: 25.0453, lng: 102.7097, label: "昆明" }
+            ],
+            0.6,
+            { extraMin: 3, extraMax: 6, labelPrefix: "补点" }
+          )
+      },
+      global: {
+        label: "全球部署示例",
+        size: { w: 1100, h: 560 },
+        generator: () =>
+          generateCluster(
+            [
+              { lat: 40.7128, lng: -74.0060, label: "New York" },
+              { lat: 51.5074, lng: -0.1278, label: "London" },
+              { lat: 1.3521, lng: 103.8198, label: "Singapore" },
+              { lat: 35.6762, lng: 139.6503, label: "Tokyo" },
+              { lat: -33.8688, lng: 151.2093, label: "Sydney" },
+              { lat: 48.8566, lng: 2.3522, label: "Paris" },
+              { lat: 19.0760, lng: 72.8777, label: "Mumbai" }
+            ],
+            1.2,
+            { extraMin: 4, extraMax: 8, labelPrefix: "全球补点" }
+          )
+      },
+      overseas: {
+        label: "跨洲多中心网络",
+        size: { w: 1100, h: 560 },
+        generator: () =>
+          generateCluster(
+            [
+              { lat: 37.7749, lng: -122.4194, label: "San Francisco" },
+              { lat: 40.7128, lng: -74.0060, label: "New York" },
+              { lat: -23.5505, lng: -46.6333, label: "São Paulo" },
+              { lat: 51.5074, lng: -0.1278, label: "London" },
+              { lat: 50.1109, lng: 8.6821, label: "Frankfurt" },
+              { lat: 25.2048, lng: 55.2708, label: "Dubai" },
+              { lat: -33.9249, lng: 18.4241, label: "Cape Town" },
+              { lat: 35.6895, lng: 139.6917, label: "Tokyo" },
+              { lat: 1.3521, lng: 103.8198, label: "Singapore" },
+              { lat: -33.8688, lng: 151.2093, label: "Sydney" }
+            ],
+            1.4,
+            { extraMin: 5, extraMax: 9, labelPrefix: "跨洲补点" }
+          )
+      }
+    };
+
+    const pointsInput = document.getElementById("pointsInput");
+    const extraPointsInput = document.getElementById("extraPointsInput");
+    const clusterRadiusInput = document.getElementById("clusterRadiusInput");
+    const minZoomInput = document.getElementById("minZoomInput");
+    const mapWidthInput = document.getElementById("mapWidthInput");
+    const mapHeightInput = document.getElementById("mapHeightInput");
+    const presetDescription = document.getElementById("presetDescription");
+    const zoomValue = document.getElementById("zoomValue");
+    const pointCount = document.getElementById("pointCount");
+    const bboxValue = document.getElementById("bboxValue");
+    const extentValue = document.getElementById("extentValue");
+    const sizeValue = document.getElementById("sizeValue");
+    const logicValue = document.getElementById("logicValue");
+
+    const mapWrapper = document.getElementById("mapWrapper");
+    const map = L.map("map", {
+      center: [35.8617, 104.1954],
+      zoom: 4,
+      minZoom: 2,
+      maxZoom: 19
+    });
+
+    const baseLayer = L.tileLayer(
+      "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
+      {
+        attribution: "&copy; OpenStreetMap contributors &copy; CARTO",
+        subdomains: "abcd",
+        maxZoom: 19
+      }
+    );
+    baseLayer.addTo(map);
+
+    const clusterLayer = L.layerGroup().addTo(map);
+
+    let bboxOverlay = null;
+    let superclusterIndex = null;
+    let geojsonFeatures = [];
+    const currentState = {
+      lastLogic: "",
+      lastBboxText: "--",
+      lastExtentText: "--",
+      lastSizeText: "--",
+      lastPoints: 0
+    };
+    let clusterStopZoom = DEFAULT_MIN_ZOOM;
+
+    function parsePoints(text) {
+      return text
+        .split("\n")
+        .map((line) => line.trim())
+        .filter((line) => line && !line.startsWith("#"))
+        .map((line) => {
+          const [latStr, lngStr, ...rest] = line.split(",");
+          const lat = Number(latStr);
+          const lng = Number(lngStr);
+          const label = rest.join(",").trim();
+          if (Number.isFinite(lat) && Number.isFinite(lng)) {
+            return { lat, lng, label: label || `Point (${lat.toFixed(2)}, ${lng.toFixed(2)})` };
+          }
+          return null;
+        })
+        .filter(Boolean);
+    }
+
+    function clampMinZoom(value) {
+      const num = Number(value);
+      if (!Number.isFinite(num)) {
+        return DEFAULT_MIN_ZOOM;
+      }
+      return Math.min(MIN_ZOOM_RANGE.max, Math.max(MIN_ZOOM_RANGE.min, num));
+    }
+
+    function kmToSuperclusterRadius(km) {
+      const approxPx = km * 1.2;
+      return Math.max(20, Math.min(120, Math.round(approxPx)));
+    }
+
+    class FallbackSupercluster {
+      constructor(options = {}) {
+        this.radiusKm = options.radiusKm || 50;
+        this.maxZoom = Number.isFinite(options.maxZoom) ? options.maxZoom : 18;
+        this.minZoom = Number.isFinite(options.minZoom) ? options.minZoom : 0;
+        this.minClusterStopZoom = Number.isFinite(options.minClusterStopZoom)
+          ? options.minClusterStopZoom
+          : 12;
+        this.points = [];
+        this.clusterIdSeq = 1;
+        this.clusterZoomMap = new Map();
+      }
+
+      load(features) {
+        this.points = features.map((feature) => ({ ...feature }));
+        return this;
+      }
+
+      getClusters(bbox, zoom) {
+        if (!this.points.length) {
+          return [];
+        }
+        if (zoom >= this.minClusterStopZoom) {
+          return this.points;
+        }
+        const [minLngRaw, minLat, maxLngRaw, maxLat] = bbox;
+        const minLng = Number.isFinite(minLngRaw) ? minLngRaw : -180;
+        const maxLng = Number.isFinite(maxLngRaw) ? maxLngRaw : 180;
+        const cellSize = this._cellSize();
+        const cells = new Map();
+        this.clusterZoomMap.clear();
+
+        this.points.forEach((feature) => {
+          const [lng, lat] = feature.geometry.coordinates;
+          if (lat < minLat || lat > maxLat) {
+            return;
+          }
+          const crossesDateLine = minLng > maxLng;
+          const withinLng =
+            crossesDateLine ? lng >= minLng || lng <= maxLng : lng >= minLng && lng <= maxLng;
+          if (!withinLng) {
+            return;
+          }
+
+          const normalizedLng = ((lng + 180) % 360 + 360) % 360;
+          const cellX = Math.floor(normalizedLng / cellSize.width);
+          const cellY = Math.floor((lat + 90) / cellSize.height);
+          const key = `${cellX}:${cellY}`;
+          let cell = cells.get(key);
+          if (!cell) {
+            cell = { count: 0, lngSum: 0, latSum: 0, members: [] };
+            cells.set(key, cell);
+          }
+          cell.count += 1;
+          cell.lngSum += lng;
+          cell.latSum += lat;
+          cell.members.push(feature);
+        });
+
+        const results = [];
+        cells.forEach((cell) => {
+          if (cell.count === 1) {
+            results.push(cell.members[0]);
+          } else {
+            const clusterId = this.clusterIdSeq++;
+            this.clusterZoomMap.set(clusterId, zoom);
+            results.push({
+              type: "Feature",
+              geometry: {
+                type: "Point",
+                coordinates: [cell.lngSum / cell.count, cell.latSum / cell.count]
+              },
+              properties: {
+                cluster: true,
+                cluster_id: clusterId,
+                point_count: cell.count,
+                point_count_abbreviated: this._abbreviate(cell.count)
+              }
+            });
+          }
+        });
+        return results;
+      }
+
+      getClusterExpansionZoom(clusterId) {
+        const baseZoom = this.clusterZoomMap.get(clusterId) ?? this.minZoom;
+        return Math.min(this.maxZoom, baseZoom + 2);
+      }
+
+      _cellSize() {
+        const deg = Math.max(0.05, this.radiusKm / 111);
+        return { width: deg, height: deg };
+      }
+
+      _abbreviate(count) {
+        if (count >= 1_000_000) {
+          return `${(count / 1_000_000).toFixed(1)}M`;
+        }
+        if (count >= 1_000) {
+          return `${(count / 1_000).toFixed(1)}k`;
+        }
+        return String(count);
+      }
+    }
+
+    function clampLat(lat) {
+      return Math.max(-85, Math.min(85, lat));
+    }
+
+    function wrapLng(lng) {
+      return ((lng + 180) % 360 + 360) % 360 - 180;
+    }
+
+    function toRad(deg) {
+      return (deg * Math.PI) / 180;
+    }
+
+    function appendRandomPoints(points, extraCount) {
+      if (!extraCount || extraCount <= 0) {
+        return points;
+      }
+      const capped = Math.min(20000, extraCount);
+      const anchors = points.length
+        ? points
+        : [
+            { lat: 0, lng: 0 },
+            { lat: 20, lng: 10 },
+            { lat: -20, lng: -30 }
+          ];
+      const clusterCount = Math.min(20, Math.max(5, Math.round(capped / 200) || 1));
+      const baseSize = Math.floor(capped / clusterCount);
+      let remainder = capped % clusterCount;
+
+      const buildCenter = (anchor) => {
+        const bearing = Math.random() * Math.PI * 2;
+        const distanceKm = 5 + Math.random() * 45;
+        const latOffset = (distanceKm / 111) * Math.cos(bearing);
+        const lngOffset =
+          (distanceKm / (111 * Math.cos(toRad(anchor.lat)) || 0.0001)) * Math.sin(bearing);
+        const centerLat = clampLat(anchor.lat + latOffset);
+        const centerLng = wrapLng(anchor.lng + lngOffset);
+        const radiusKm = 3 + Math.random() * 22;
+        return { lat: centerLat, lng: centerLng, radiusKm };
+      };
+
+      const centers = Array.from({ length: clusterCount }, (_, idx) =>
+        buildCenter(anchors[idx % anchors.length])
+      );
+      const extended = points.slice();
+
+      centers.forEach((center) => {
+        let clusterSize = baseSize;
+        if (remainder > 0) {
+          clusterSize += 1;
+          remainder -= 1;
+        }
+        for (let i = 0; i < clusterSize; i += 1) {
+          const angle = Math.random() * Math.PI * 2;
+          const radiusKm = center.radiusKm * Math.sqrt(Math.random());
+          const latOffset = (radiusKm / 111) * Math.cos(angle);
+          const lngOffset =
+            (radiusKm / (111 * Math.cos(toRad(center.lat)) || 0.0001)) * Math.sin(angle);
+          const lat = clampLat(center.lat + latOffset);
+          const lng = wrapLng(center.lng + lngOffset);
+          extended.push({
+            lat,
+            lng,
+            label: `随机点 #${extended.length + 1}`
+          });
+        }
+      });
+
+      return extended;
+    }
+    function computeBoundingBox(points) {
+      if (!points.length) {
+        return null;
+      }
+      const lats = points.map((p) => p.lat);
+      const lngs = points.map((p) => p.lng);
+      const north = Math.max(...lats);
+      const south = Math.min(...lats);
+      const east = Math.max(...lngs);
+      const west = Math.min(...lngs);
+      return { north, south, east, west };
+    }
+
+    function buildClusterIndex(points, minZoomStop, radiusKm) {
+      geojsonFeatures = points.map((point, idx) => ({
+        type: "Feature",
+        properties: {
+          pointId: idx,
+          label: point.label,
+          lat: point.lat,
+          lng: point.lng
+        },
+        geometry: {
+          type: "Point",
+          coordinates: [point.lng, point.lat]
+        }
+      }));
+
+      const radiusPx = kmToSuperclusterRadius(radiusKm || 50);
+      const options = {
+        radius: radiusPx,
+        maxZoom: 18,
+        minZoom: 0,
+        radiusKm: radiusKm || 50,
+        minClusterStopZoom: minZoomStop
+      };
+      const factory =
+        typeof supercluster === "function"
+          ? supercluster
+          : (fallbackOptions) => new FallbackSupercluster(fallbackOptions);
+      superclusterIndex = factory(options).load(geojsonFeatures);
+      clusterStopZoom = minZoomStop;
+      renderClusters();
+    }
+
+    function createClusterIcon(count, abbreviated) {
+      const base = 22;
+      const scale = Math.min(Math.log(count + 2) * 8, 26);
+      const diameter = Math.max(24, base + scale);
+      return L.divIcon({
+        html: `<span>${abbreviated}</span>`,
+        className: "cluster-icon",
+        iconSize: [diameter, diameter],
+        iconAnchor: [diameter / 2, diameter / 2]
+      });
+    }
+
+    function renderClusters() {
+      if (!superclusterIndex || !map._loaded) {
+        clusterLayer.clearLayers();
+        return;
+      }
+      const bounds = map.getBounds();
+      const bbox = [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()];
+      const zoom = Math.round(map.getZoom());
+      const useRawPoints = zoom >= clusterStopZoom;
+      let clusters;
+      if (useRawPoints) {
+        const crossesDateLine = bbox[0] > bbox[2];
+        clusters = geojsonFeatures.filter((feature) => {
+          const [lng, lat] = feature.geometry.coordinates;
+          const withinLat = lat >= bbox[1] && lat <= bbox[3];
+          const withinLng = crossesDateLine
+            ? lng >= bbox[0] || lng <= bbox[2]
+            : lng >= bbox[0] && lng <= bbox[2];
+          return withinLat && withinLng;
+        });
+      } else {
+        clusters = superclusterIndex.getClusters(bbox, zoom);
+      }
+      clusterLayer.clearLayers();
+
+      clusters.forEach((feature) => {
+        const [lng, lat] = feature.geometry.coordinates;
+        const props = feature.properties;
+        if (props && props.cluster) {
+          const marker = L.marker([lat, lng], {
+            icon: createClusterIcon(props.point_count, props.point_count_abbreviated)
+          });
+          marker.on("click", () => {
+            const expansionZoom = Math.min(
+              superclusterIndex.getClusterExpansionZoom(props.cluster_id),
+              map.getMaxZoom()
+            );
+            map.setView([lat, lng], expansionZoom);
+          });
+          clusterLayer.addLayer(marker);
+        } else {
+          const marker = L.circleMarker([lat, lng], {
+            radius: 6,
+            weight: 1.5,
+            color: "#0284c7",
+            fillColor: "#38bdf8",
+            fillOpacity: 0.85
+          });
+          marker.bindPopup(
+            `<strong>${props.label}</strong><br>(${props.lat.toFixed(4)}, ${props.lng.toFixed(4)})`
+          );
+          clusterLayer.addLayer(marker);
+        }
+      });
+    }
+
+    function haversine(lat1, lng1, lat2, lng2) {
+      const R = 6371;
+      const toRad = (deg) => (deg * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLng = toRad(lng2 - lng1);
+      const a =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return R * c;
+    }
+
+    function describeExtent(bbox) {
+      if (!bbox) {
+        return "--";
+      }
+      const vertical = haversine(bbox.south, bbox.west, bbox.north, bbox.west);
+      const horizontal = haversine(bbox.south, bbox.west, bbox.south, bbox.east);
+      const diagonal = haversine(bbox.south, bbox.west, bbox.north, bbox.east);
+      return [
+        `南北 ${vertical.toFixed(1)} km`,
+        `东西 ${horizontal.toFixed(1)} km`,
+        `对角线 ${diagonal.toFixed(1)} km`
+      ].join(" | ");
+    }
+
+    function formatBbox(bbox) {
+      if (!bbox) {
+        return "--";
+      }
+      return `西南 (${bbox.south.toFixed(4)}, ${bbox.west.toFixed(4)}) → 东北 (${bbox.north.toFixed(4)}, ${bbox.east.toFixed(4)})`;
+    }
+
+    function refreshMapSize() {
+      map.invalidateSize();
+      requestAnimationFrame(() => map.invalidateSize());
+    }
+
+    function updateZoomDisplay() {
+      zoomValue.textContent = map.getZoom().toFixed(1);
+    }
+
+    map.on("zoomend moveend", () => {
+      updateZoomDisplay();
+      renderClusters();
+    });
+
+    function updateMetricsDisplay(bbox, mapSize, logic, pointTotal) {
+      currentState.lastLogic = logic;
+      currentState.lastPoints = pointTotal;
+      currentState.lastBboxText = formatBbox(bbox);
+      currentState.lastExtentText = describeExtent(bbox);
+      currentState.lastSizeText = `${mapSize.w}px × ${mapSize.h}px`;
+
+      pointCount.textContent = pointTotal;
+      bboxValue.textContent = currentState.lastBboxText;
+      extentValue.textContent = currentState.lastExtentText;
+      sizeValue.textContent = currentState.lastSizeText;
+      logicValue.textContent = currentState.lastLogic;
+      updateZoomDisplay();
+    }
+
+    function updateMap(points, minZoom, mapSize, radiusKm) {
+      const logic = [];
+      const bbox = computeBoundingBox(points);
+
+      mapWrapper.style.width = `${mapSize.w}px`;
+      mapWrapper.style.height = `${mapSize.h}px`;
+      refreshMapSize();
+      buildClusterIndex(points, minZoom, radiusKm);
+
+      if (bboxOverlay) {
+        map.removeLayer(bboxOverlay);
+        bboxOverlay = null;
+      }
+
+      const hasArea = bbox && (bbox.north !== bbox.south || bbox.east !== bbox.west);
+
+      if (points.length > 1 && hasArea) {
+        const bounds = L.latLngBounds(
+          [bbox.south, bbox.west],
+          [bbox.north, bbox.east]
+        );
+        bboxOverlay = L.rectangle(bounds, {
+          color: "#fb923c",
+          weight: 1.6,
+          fill: false,
+          dashArray: "6 4"
+        }).addTo(map);
+        map.fitBounds(bounds, { padding: [40, 40], maxZoom: 18 });
+        logic.push("根据 Bounding Box 自适应缩放");
+      } else if (points.length >= 1) {
+        map.setView([points[0].lat, points[0].lng], minZoom);
+        logic.push(`单点/极小范围回退到最低缩放 level ${minZoom}`);
+      } else {
+        map.setView([20, 0], Math.max(2, minZoom));
+        logic.push("没有有效点，回退到默认视图");
+      }
+
+      updateMetricsDisplay(bbox, mapSize, logic.join("；"), points.length);
+
+      return { bbox, logic: logic.join("; ") };
+    }
+
+    function applySettings() {
+      const minZoom = clampMinZoom(minZoomInput.value || DEFAULT_MIN_ZOOM);
+      minZoomInput.value = minZoom;
+      const size = {
+        w: Math.max(300, Number(mapWidthInput.value) || 900),
+        h: Math.max(300, Number(mapHeightInput.value) || 520)
+      };
+      const points = parsePoints(pointsInput.value);
+      const extraCount = Math.max(0, Number(extraPointsInput.value) || 0);
+      const radiusKm = Math.min(500, Math.max(5, Number(clusterRadiusInput.value) || 50));
+      clusterRadiusInput.value = radiusKm;
+      if (!points.length) {
+        alert("请输入至少一个合法坐标。");
+        return;
+      }
+      const expandedPoints = appendRandomPoints(points, extraCount);
+      updateMap(expandedPoints, minZoom, size, radiusKm);
+    }
+
+    document.getElementById("applySettings").addEventListener("click", applySettings);
+
+    document.querySelectorAll("[data-preset]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const key = btn.dataset.preset;
+        const preset = presets[key];
+        if (!preset) {
+          return;
+        }
+        const dataset =
+          typeof preset.generator === "function"
+            ? preset.generator()
+            : (preset.points || []);
+        pointsInput.value = dataset.map((p) => `${p.lat},${p.lng},${p.label}`).join("\n");
+        presetDescription.textContent = `${preset.label} · 随机生成 ${dataset.length} 个点`;
+        applySettings();
+      });
+    });
+
+    function addFitControl() {
+      const FitControl = L.Control.extend({
+        options: { position: "topleft" },
+        onAdd() {
+          const container = L.DomUtil.create("div", "leaflet-bar leaflet-control-fit");
+          const button = L.DomUtil.create("button", "", container);
+          button.type = "button";
+          button.innerHTML = `
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 18L18 6M15 6H18V9M6 15V18H9"/>
+            </svg>
+          `;
+          L.DomEvent.disableClickPropagation(button);
+          L.DomEvent.disableScrollPropagation(button);
+          L.DomEvent.on(button, "click", (evt) => {
+            L.DomEvent.stop(evt);
+            applySettings();
+          });
+          return container;
+        }
+      });
+      map.addControl(new FitControl());
+    }
+
+    function bootstrapDemo() {
+      minZoomInput.value = DEFAULT_MIN_ZOOM;
+      pointsInput.value = defaultPoints
+        .map((p) => `${p.lat},${p.lng},${p.label}`)
+        .join("\n");
+      presetDescription.textContent = "默认：长江经济带示例";
+      applySettings();
+    }
+
+    map.whenReady(() => {
+      bootstrapDemo();
+      addFitControl();
+    });
+  </script>
+</body>
+</html>

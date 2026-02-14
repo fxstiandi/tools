@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Supercluster 聚合仿真 (混合模式)</title>
+    <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+    <style>
+        body { margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; display: flex; height: 100vh; overflow: hidden; }
+        #sidebar {
+            width: 320px;
+            background: #f8f9fa;
+            border-right: 1px solid #ddd;
+            padding: 20px;
+            box-shadow: 2px 0 5px rgba(0,0,0,0.05);
+            display: flex;
+            flex-direction: column;
+            z-index: 2;
+            overflow-y: auto;
+        }
+        #map { flex: 1; position: relative; }
+        h2 { margin-top: 0; font-size: 18px; color: #333; margin-bottom: 15px; }
+        .control-group { margin-bottom: 15px; background: #fff; padding: 12px; border-radius: 6px; border: 1px solid #eee; }
+        label { display: block; margin-bottom: 5px; font-size: 13px; font-weight: 500; color: #555; }
+        input[type="range"] { width: 100%; box-sizing: border-box; }
+        input[type="number"] { width: 100%; box-sizing: border-box; padding: 4px; border: 1px solid #ccc; border-radius: 4px; }
+        .value-display { float: right; font-weight: bold; color: #007bff; }
+        button {
+            width: 100%;
+            padding: 8px;
+            background: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-top: 5px;
+            font-weight: 600;
+        }
+        button:hover { background: #0056b3; }
+        button.secondary { background: #6c757d; margin-top: 10px; }
+        button.secondary:hover { background: #545b62; }
+        #stats { font-size: 12px; color: #666; margin-top: 15px; line-height: 1.6; white-space: pre-wrap; background: #fff; padding: 10px; border-radius: 4px; border: 1px solid #eee; }
+        
+        /* Markers */
+        .cluster-marker {
+            color: #fff;
+            background: rgba(0, 123, 255, 0.9);
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            box-shadow: 0 0 0 4px rgba(0, 123, 255, 0.3);
+            cursor: pointer;
+            /* No transition to prevent lag */
+            user-select: none;
+        }
+        .cluster-marker:hover { background: #0056b3; transform: scale(1.1); box-shadow: 0 0 0 6px rgba(0, 123, 255, 0.4); }
+        .point-marker {
+            width: 12px;
+            height: 12px;
+            background: #ff5252;
+            border: 2px solid #fff;
+            border-radius: 50%;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+            cursor: pointer;
+        }
+        .point-marker:hover { transform: scale(1.3); }
+    </style>
+</head>
+<body>
+
+<div id="sidebar">
+    <h2>仿真控制面板</h2>
+    
+    <div class="control-group">
+        <label>
+            聚合像素半径 (Px)
+            <span id="val-radius-px" class="value-display">50</span>
+        </label>
+        <input type="range" id="input-radius-px" min="20" max="150" value="50">
+        <div style="font-size:11px; color:#888; margin-top:4px;">
+            控制视觉拥挤度。半径越大，聚合越强。
+        </div>
+    </div>
+
+    <div class="control-group">
+        <label>
+            最大物理聚合距离 (Km)
+            <span id="val-max-physical" class="value-display">50</span>
+        </label>
+        <input type="range" id="input-max-physical" min="10" max="500" value="50">
+        <div style="font-size:11px; color:#888; margin-top:4px;">
+            限制聚合范围，防止不同城市聚合。
+        </div>
+    </div>
+
+    <div class="control-group">
+        <label>
+            最大聚合层级 (Max Zoom)
+            <span id="val-maxzoom" class="value-display">10</span>
+        </label>
+        <input type="range" id="input-maxzoom" min="0" max="18" value="10">
+        <div style="font-size:11px; color:#888; margin-top:4px;">
+            超过此层级后不再聚合，显示散点。
+        </div>
+    </div>
+
+    <div class="control-group">
+        <label>每城市生成点数 (网格模拟)</label>
+        <input type="number" id="input-count" value="100" min="10" max="2000">
+    </div>
+
+    <button id="btn-regen">随机生成场景</button>
+    <button id="btn-fit" class="secondary">自动居中缩放</button>
+    
+    <div id="stats">初始化中...</div>
+
+    <div style="margin-top: 15px; padding: 10px; background: #eef2f7; border-radius: 6px; font-size: 12px; color: #444; line-height: 1.5;">
+        <strong>聚合原理说明：</strong><br>
+        本仿真采用 <b>混合半径 (Hybrid Radius)</b> 策略：
+        <ul style="padding-left: 16px; margin: 4px 0;">
+            <li><b>视觉半径 (Px):</b> 控制屏幕拥挤度，保证 Zoom In 时聚合能散开。</li>
+            <li><b>物理半径 (Km):</b> 设定地理距离上限，防止 Zoom Out (远景) 时不同城市聚合在一起。</li>
+        </ul>
+        系统实时取二者<b>较小值</b>作为聚合半径。
+        <br><br>
+        此外，当放大层级超过 <b>Max Zoom</b> 时，不再运行聚合算法，直接渲染原始基站点。
+    </div>
+</div>
+
+<div id="map"></div>
+
+<script src="https://unpkg.com/supercluster@7.1.5/dist/supercluster.min.js"></script>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script>
+    // --- 配置 ---
+    const CITIES = [
+        { name: "北京", lng: 116.4074, lat: 39.9042 },
+        { name: "上海", lng: 121.4737, lat: 31.2304 },
+        { name: "天津", lng: 117.2009, lat: 39.0842 },
+        { name: "沈阳", lng: 123.4315, lat: 41.8057 },
+        { name: "广州", lng: 113.2644, lat: 23.1291 },
+        { name: "深圳", lng: 114.0579, lat: 22.5431 },
+        { name: "成都", lng: 104.0668, lat: 30.5728 },
+        { name: "武汉", lng: 114.3055, lat: 30.5928 },
+        { name: "西安", lng: 108.9398, lat: 34.3416 },
+        { name: "杭州", lng: 120.1551, lat: 30.2741 }
+    ];
+    
+    // --- 状态 ---
+    let map;
+    let index;
+    let points = [];
+    let markers = {}; // id -> marker
+
+    // 用户定义
+    const USERS = [
+        { id: 0, name: "User A", color: "#e74c3c" }, // Red
+        { id: 1, name: "User B", color: "#e67e22" }, // Orange
+        { id: 2, name: "User C", color: "#f1c40f" }, // Yellow
+        { id: 3, name: "User D", color: "#2ecc71" }, // Green
+        { id: 4, name: "User E", color: "#3498db" }, // Blue
+        { id: 5, name: "User F", color: "#9b59b6" }  // Purple
+    ];
+
+    // --- 工具函数 ---
+
+    // 1. 生成基站 (Grid)
+    function generateBaseStations(city, count) {
+        const res = [];
+        const side = Math.ceil(Math.sqrt(count));
+        const stepLat = 0.018; 
+        const stepLng = 0.023; 
+        
+        const startLat = city.lat - (side * stepLat) / 2;
+        const startLng = city.lng - (side * stepLng) / 2;
+
+        for (let i = 0; i < count; i++) {
+            const row = Math.floor(i / side);
+            const col = i % side;
+            
+            let lat = startLat + row * stepLat;
+            let lng = startLng + col * stepLng;
+            
+            // Jitter
+            lat += (Math.random() - 0.5) * stepLat * 0.8;
+            lng += (Math.random() - 0.5) * stepLng * 0.8;
+            
+            res.push({
+                lng, lat,
+                city: city.name,
+                id: `${city.name}-${i}`,
+                visits: Array(USERS.length).fill(0), 
+                total: 0
+            });
+        }
+        return res;
+    }
+
+    // 2. 模拟用户到访
+    function simulateVisits(stations) {
+        // Reset
+        stations.forEach(s => {
+            s.visits.fill(0);
+            s.total = 0;
+        });
+
+        const visitsPerUser = 500; 
+
+        USERS.forEach(u => {
+            // 简单逻辑：如果场景中有该用户的“首选”城市（hash映射），则作为Home，否则随机选一个Home
+            // 这样保证在任意随机场景下，用户都有聚集地
+            
+            // 获取当前场景中的所有城市名
+            const availableCities = [...new Set(stations.map(s => s.city))];
+            
+            // 确定 Home
+            let homeName = availableCities[u.id % availableCities.length];
+            
+            const homeStations = stations.filter(s => s.city === homeName);
+            const otherStations = stations.filter(s => s.city !== homeName);
+
+            for (let i = 0; i < visitsPerUser; i++) {
+                // 90% 在家乡，10% 漫游
+                let pool = (Math.random() < 0.9 && homeStations.length > 0) ? homeStations : otherStations;
+                if (pool.length === 0) pool = stations;
+                
+                const s = pool[Math.floor(Math.random() * pool.length)];
+                s.visits[u.id]++;
+                s.total++;
+            }
+        });
+
+        return stations
+            .filter(s => s.total > 0)
+            .map(s => ({
+                type: 'Feature',
+                properties: {
+                    city: s.city,
+                    id: s.id,
+                    visits: s.visits, 
+                    total: s.total
+                },
+                geometry: {
+                    type: 'Point',
+                    coordinates: [s.lng, s.lat]
+                }
+            }));
+    }
+
+    // 经纬度/Zoom 转 像素 (Web Mercator)
+    function kmToPixels(km, zoom) {
+        const lat = 35.0; 
+        const C = 40075; 
+        const latRad = lat * Math.PI / 180;
+        const resolution = (Math.cos(latRad) * C) / (512 * Math.pow(2, zoom));
+        return km / resolution;
+    }
+
+    // --- 核心逻辑 ---
+
+    function initMap() {
+        map = new maplibregl.Map({
+            container: 'map',
+            style: 'https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json',
+            center: [116.4, 39.9], 
+            zoom: 9,
+            maxZoom: 18
+        });
+
+        map.addControl(new maplibregl.NavigationControl());
+
+        map.on('load', () => {
+            // Add fallback layers for high-density rendering
+            map.addSource('points-source', {
+                type: 'geojson',
+                data: { type: 'FeatureCollection', features: [] }
+            });
+            map.addLayer({
+                id: 'points-layer',
+                type: 'circle',
+                source: 'points-source',
+                paint: {
+                    'circle-radius': 6,
+                    'circle-color': [
+                        'case',
+                        ['has', 'point_count'], '#007bff', // Cluster
+                        '#ff5252' // Single point
+                    ],
+                    'circle-stroke-width': 1,
+                    'circle-stroke-color': '#fff'
+                },
+                layout: {
+                    'visibility': 'none'
+                }
+            });
+
+            regenerateData();
+        });
+
+        map.on('moveend', () => updateClusters());
+    }
+
+    function regenerateData() {
+        const count = parseInt(document.getElementById('input-count').value) || 100;
+        
+        // 随机选择 1 到 4 个城市
+        const numCities = Math.floor(Math.random() * 4) + 1; // 1..4
+        const shuffled = [...CITIES].sort(() => 0.5 - Math.random());
+        const selected = shuffled.slice(0, numCities);
+        
+        console.log("Selected cities:", selected.map(c => c.name));
+
+        let allStations = [];
+        selected.forEach(city => {
+            // Extreme random density: 1% to 100% of the input count
+            // This allows comparison between "tiny village" (20 pts) and "metropolis" (2000 pts)
+            const densityFactor = 0.01 + Math.pow(Math.random(), 1.5); // Bias towards smaller, but allow full range
+            const finalFactor = Math.min(Math.max(densityFactor, 0.01), 1.0);
+            const cityCount = Math.floor(count * finalFactor);
+            // Ensure at least a few points
+            const effectiveCount = Math.max(cityCount, 5);
+            
+            allStations = allStations.concat(generateBaseStations(city, effectiveCount));
+        });
+
+        points = simulateVisits(allStations);
+        
+        console.log(`Generated ${allStations.length} stations, active points: ${points.length}`);
+        updateClusters(true); 
+        fitBounds();
+    }
+
+    function fitBounds() {
+        if (points.length === 0) return;
+        const bounds = new maplibregl.LngLatBounds();
+        points.forEach(p => bounds.extend(p.geometry.coordinates));
+        // duration: 0 removes animation for instant fit
+        map.fitBounds(bounds, { padding: 80, duration: 0 });
+    }
+
+    function updateClusters(forceRebuild = false) {
+        if (!map || points.length === 0) return;
+
+        const zoom = map.getZoom();
+        const z = Math.floor(zoom);
+        
+        const radiusPxBase = parseInt(document.getElementById('input-radius-px').value);
+        const maxPhysicalKm = parseInt(document.getElementById('input-max-physical').value);
+        const maxZoom = parseInt(document.getElementById('input-maxzoom').value);
+
+        // OPTIMIZATION 1: High Zoom Bypass
+        if (z > maxZoom) {
+            const bounds = map.getBounds();
+            // Just filter roughly by bounds to avoid processing all points
+            const inViewPoints = points.filter(p => bounds.contains(p.geometry.coordinates));
+            renderMarkers(inViewPoints);
+            updateStats(radiusPxBase, maxPhysicalKm, 0, zoom, inViewPoints.length, "直显模式 (Zoom > Max)");
+            return;
+        }
+
+        const physicalLimitPx = kmToPixels(maxPhysicalKm, z);
+        // OPTIMIZATION 2: Cap max radius
+        const finalRadiusPx = Math.min(Math.min(radiusPxBase, physicalLimitPx), 512);
+        
+        const start = performance.now();
+        index = new Supercluster({
+            radius: finalRadiusPx,
+            maxZoom: maxZoom,
+            minPoints: 2,
+            // --- Custom Map/Reduce for Pie Chart ---
+            map: (props) => ({
+                visits: [...props.visits], // Deep copy to prevent mutation
+                total: props.total 
+            }),
+            reduce: (accumulated, props) => {
+                for (let i = 0; i < USERS.length; i++) {
+                    accumulated.visits[i] += props.visits[i];
+                }
+                accumulated.total += props.total;
+            }
+        });
+        index.load(points);
+        const dur = performance.now() - start;
+        console.log(`Clustering took ${dur.toFixed(2)}ms`);
+
+        const bounds = map.getBounds();
+        let west = Math.max(-180, bounds.getWest());
+        let south = Math.max(-85, bounds.getSouth());
+        let east = Math.min(180, bounds.getEast());
+        let north = Math.min(85, bounds.getNorth());
+        if (bounds.getWest() < -180) west = -180;
+        if (bounds.getEast() > 180) east = 180;
+
+        const bbox = [west, south, east, north];
+        const clusters = index.getClusters(bbox, z);
+        
+        renderMarkers(clusters);
+        updateStats(radiusPxBase, maxPhysicalKm, finalRadiusPx, zoom, clusters.length);
+    }
+
+    function createPieGradient(visits, total) {
+        if (total === 0) return 'gray';
+        let stops = [];
+        let currentDeg = 0;
+        
+        visits.forEach((v, idx) => {
+            if (v > 0) {
+                const deg = (v / total) * 360;
+                const color = USERS[idx].color;
+                stops.push(`${color} ${currentDeg}deg ${currentDeg + deg}deg`);
+                currentDeg += deg;
+            }
+        });
+        return `conic-gradient(${stops.join(', ')})`;
+    }
+
+    function formatCount(n) {
+        if (n >= 1000000) return (n / 1000000).toFixed(2).replace(/\.00$/, '') + 'm';
+        if (n >= 1000) return (n / 1000).toFixed(2).replace(/\.00$/, '') + 'k';
+        return n.toString();
+    }
+
+    function renderMarkers(features) {
+        // OPTIMIZATION 3: Hybrid Rendering
+        const MAX_DOM_MARKERS = 400; // Limit for DOM markers
+        
+        // Remove old DOM markers
+        for (const id in markers) {
+            markers[id].remove();
+        }
+        markers = {};
+
+        const source = map.getSource('points-source');
+        if (!source) return;
+
+        if (features.length > MAX_DOM_MARKERS) {
+            // Switch to WebGL
+            map.setLayoutProperty('points-layer', 'visibility', 'visible');
+            source.setData({
+                type: 'FeatureCollection',
+                features: features
+            });
+            const el = document.getElementById('stats');
+            if(el) el.innerText += `\n⚠️ 点数过多 (${features.length})，切换简易圆点模式。`;
+            return;
+        } else {
+            // Switch to DOM
+            map.setLayoutProperty('points-layer', 'visibility', 'none');
+            // Clear source data to be safe? Not strictly necessary if invisible, but good practice.
+            source.setData({ type: 'FeatureCollection', features: [] });
+        }
+
+        const newMarkers = {};
+        
+        features.forEach(f => {
+            const isCluster = f.properties.cluster;
+            const coords = f.geometry.coordinates;
+            const id = isCluster ? `c_${f.properties.cluster_id}` : `p_${f.properties.id}`;
+            
+            let visits, total;
+            if (isCluster) {
+                visits = f.properties.visits;
+                total = f.properties.total; 
+            } else {
+                visits = f.properties.visits;
+                total = f.properties.total;
+            }
+
+            // Create the element first!
+            const el = document.createElement('div');
+
+            // --- Unified Size Calculation ---
+            // Logarithmic scale:
+            // Min total=1 -> log2(1)=0 -> size = 22
+            // Max total=1000 -> log2(1000)~10 -> 22 + 10 * 2.8 = 50 (Cap at 50)
+            const baseSize = 22; 
+            const maxSize = 50; 
+            const logFactor = 2.8; 
+            let calcSize = baseSize + Math.log2(total || 1) * logFactor;
+            if (calcSize > maxSize) calcSize = maxSize;
+            const sizePx = Math.round(calcSize);
+
+            // --- Distinct Styles for Cluster vs Point ---
+            if (isCluster) {
+                // CLUSTER STYLE
+                el.className = 'cluster-marker';
+                el.style.width = `${sizePx}px`;
+                el.style.height = `${sizePx}px`;
+                el.style.borderRadius = '50%';
+                el.style.display = 'flex';
+                el.style.justifyContent = 'center';
+                el.style.alignItems = 'center';
+                el.style.color = '#fff';
+                el.style.fontWeight = 'bold';
+                // Font size scales with marker size: 22px->10px, 50px->13px
+                el.style.fontSize = `${Math.min(13, 10 + (sizePx-22)/8)}px`; 
+                el.style.boxShadow = '0 4px 10px rgba(0,0,0,0.4)';
+                
+                // Ring Effect: Border -> Transparent Gap -> Pie
+                el.style.border = '2px solid rgba(255,255,255,0.9)'; 
+                el.style.padding = '3px';
+                el.style.backgroundClip = 'content-box';
+                
+                el.style.cursor = 'pointer';
+                el.style.userSelect = 'none';
+                el.style.textShadow = '0 0 3px rgba(0,0,0,0.8)';
+                el.style.background = createPieGradient(visits, total);
+                el.style.backgroundClip = 'content-box'; 
+                
+                el.innerText = formatCount(total); 
+
+                el.addEventListener('click', () => {
+                    const expansionZoom = index.getClusterExpansionZoom(f.properties.cluster_id);
+                    map.flyTo({ center: coords, zoom: expansionZoom });
+                });
+
+            } else {
+                // SINGLE POINT STYLE
+                // Cap size for single points
+                const pointSize = Math.min(sizePx, 28); // Cap at 28
+                
+                el.className = 'point-marker';
+                el.style.width = `${pointSize}px`; 
+                el.style.height = `${pointSize}px`;
+                el.style.borderRadius = '50%'; // Back to Circle
+                el.style.display = 'flex'; 
+                el.style.justifyContent = 'center';
+                el.style.alignItems = 'center';
+                el.style.color = '#fff';
+                el.style.fontWeight = 'bold';
+                el.style.fontSize = '10px'; 
+                el.style.boxShadow = '0 1px 3px rgba(0,0,0,0.3)';
+                el.style.border = '2px solid #fff'; // Standard white border
+                el.style.cursor = 'pointer';
+                el.style.userSelect = 'none';
+                el.style.textShadow = '0 0 2px rgba(0,0,0,0.8)';
+                
+                // Dominant user check
+                let maxV = 0;
+                let maxIdx = -1;
+                let activeUsers = 0;
+                visits.forEach((v, i) => {
+                    if (v > 0) {
+                        activeUsers++;
+                        if (v > maxV) { maxV = v; maxIdx = i; }
+                    }
+                });
+
+                if (activeUsers === 1 || (maxV / total > 0.9)) {
+                    el.style.background = USERS[maxIdx].color;
+                } else {
+                    el.style.background = createPieGradient(visits, total);
+                }
+                
+                el.innerText = formatCount(total); 
+
+                el.title = `${f.properties.city} ${f.properties.id}\nVisits: ${total}`;
+                el.addEventListener('click', (e) => {
+                    e.stopPropagation(); 
+                    new maplibregl.Popup()
+                        .setLngLat(coords)
+                        .setHTML(`<b>${f.properties.city}</b><br>ID: ${f.properties.id}<br>Visits: ${total}<br>Dominant: ${USERS[maxIdx] ? USERS[maxIdx].name : 'Mixed'}`)
+                        .addTo(map);
+                });
+            }
+
+            const m = new maplibregl.Marker({ element: el })
+                .setLngLat(coords)
+                .addTo(map);
+            
+            newMarkers[id] = m;
+        });
+        
+        markers = newMarkers;
+    }
+
+    function updateStats(basePx, maxKm, finalPx, z, count, extraMsg = "") {
+        const el = document.getElementById('stats');
+        if (finalPx === 0) {
+            el.innerText = [
+                `当前 Zoom: ${z.toFixed(2)}`,
+                `模式: ${extraMsg}`,
+                `视野内对象数: ${count}`
+            ].join('\n');
+            return;
+        }
+
+        el.innerText = [
+            `当前 Zoom: ${z.toFixed(2)}`,
+            `设定像素半径: ${basePx} px (视觉拥挤度)`,
+            `设定物理上限: ${maxKm} km (跨城限制)`,
+            `实际应用半径: ${finalPx.toFixed(1)} px`,
+            (finalPx < basePx ? `⚠️ 已触发生理距离限制 (${maxKm}km)` : `✅ 正常像素聚合模式`),
+            `视野内对象数: ${count}`,
+            extraMsg
+        ].join('\n');
+    }
+
+    // --- UI 绑定 ---
+    document.getElementById('input-radius-px').addEventListener('input', (e) => {
+        document.getElementById('val-radius-px').innerText = e.target.value;
+        updateClusters(true);
+    });
+    
+    document.getElementById('input-max-physical').addEventListener('input', (e) => {
+        document.getElementById('val-max-physical').innerText = e.target.value;
+        updateClusters(true);
+    });
+
+    document.getElementById('input-maxzoom').addEventListener('input', (e) => {
+        document.getElementById('val-maxzoom').innerText = e.target.value;
+        updateClusters(true);
+    });
+
+    document.getElementById('btn-regen').addEventListener('click', regenerateData);
+    document.getElementById('btn-fit').addEventListener('click', fitBounds);
+
+    initMap();
+
+</script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+安装目录如：C:\Users\USER\wekafiles\packages

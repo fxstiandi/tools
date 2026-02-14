@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Test Trace Parser</title>
+</head>
+<body>
+    <h1>Testing Trace Parser</h1>
+    <pre id="output"></pre>
+    
+    <script>
+        // Simulate parsing the trace file
+        const fs = require('fs');
+        const { DOMParser } = require('@xmldom/xmldom');
+        
+        const htmlContent = fs.readFileSync('d:/bfd/压测/trace-20260203-133723-434.html', 'utf-8');
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(htmlContent, 'text/html');
+        
+        const headerScript = doc.getElementById('headerJson');
+        const entriesScript = doc.getElementById('entriesJson');
+        const queriesScript = doc.getElementById('queriesJson');
+        const sharedQueryTextsScript = doc.getElementById('sharedQueryTextsJson');
+        
+        if (headerScript) {
+            const headerData = JSON.parse(headerScript.textContent);
+            const entries = entriesScript ? JSON.parse(entriesScript.textContent) : [];
+            
+            console.log('Header:', headerData.transactionName);
+            console.log('Entries:', entries.length);
+            
+            entries.forEach((entry, i) => {
+                if (entry.message) {
+                    console.log(`Entry ${i}:`, entry.message.substring(0, 100));
+                }
+            });
+        }
+    </script>
+</body>
+</html>

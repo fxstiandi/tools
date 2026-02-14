@@ -1,0 +1,1423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Phone Location Tracking System</title>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary-color: #4A90E2;
+            --secondary-color: #7B68EE;
+            --success-color: #52C41A;
+            --danger-color: #F5222D;
+            --warning-color: #FAAD14;
+            --bg-primary: #F5F7FA;
+            --bg-secondary: #FFFFFF;
+            --text-primary: #2C3E50;
+            --text-secondary: #7F8C8D;
+            --border-color: #E1E8ED;
+            --shadow-sm: 0 2px 4px rgba(0,0,0,0.08);
+            --shadow-md: 0 4px 12px rgba(0,0,0,0.1);
+            --shadow-lg: 0 8px 24px rgba(0,0,0,0.12);
+            --header-bg: #1a3a5f; /* 深蓝色背景，与图片匹配 */
+            --sidebar-bg: #f0f2f5; /* 浅灰色侧边栏背景 */
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .app-container {
+            display: flex;
+            height: 100vh;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 320px;
+            background: var(--sidebar-bg); /* 使用浅灰色背景 */
+            box-shadow: var(--shadow-md);
+            display: flex;
+            flex-direction: column;
+            z-index: 1000;
+        }
+
+        .sidebar-header {
+            padding: 8px 12px; /* 恢复原始padding */
+            background: var(--header-bg); /* 使用深蓝色背景 */
+            border: 1px solid #dee2e6;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+            border-radius: 4px;
+            margin: 16px;
+            margin-bottom: 8px;
+        }
+
+        .sidebar-header h1 {
+            font-size: 16px; /* 恢复原始字体大小 */
+            font-weight: bold;
+            color: white; /* 白色文字 */
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 0;
+        }
+
+        .sidebar-header .header-subtitle {
+            font-size: 9px; /* 恢复原始字体大小 */
+            color: rgba(255, 255, 255, 0.8); /* 半透明白色 */
+            margin-top: 1px; /* 恢复原始margin */
+            margin-left: 24px;
+        }
+
+        .sidebar-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 0px 16px 16px 16px;
+        }
+
+        /* Control Panel */
+        .control-panel {
+            background: var(--bg-secondary);
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 16px;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .control-panel h3 {
+            font-size: 14px;
+            margin-bottom: 12px;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .control-group {
+            margin-bottom: 12px;
+        }
+
+        .control-group label {
+            display: block;
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-bottom: 6px;
+        }
+
+        .frequency-select {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            font-size: 13px;
+            background: var(--bg-secondary);
+            cursor: pointer;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .btn-icon {
+            width: 36px;
+            height: 36px;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .btn-primary {
+            background: var(--primary-color);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #3A7BC8;
+            transform: translateY(-1px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .btn-danger {
+            background: var(--danger-color);
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #D32029;
+            transform: translateY(-1px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .btn-secondary {
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+        }
+
+        .btn-secondary:hover {
+            background: var(--border-color);
+        }
+
+        /* Target List */
+        .target-list {
+            background: var(--bg-secondary);
+            border-radius: 8px;
+            padding: 16px;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .target-list h3 {
+            font-size: 14px;
+            margin-bottom: 12px;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .target-item {
+            background: var(--bg-primary);
+            border-radius: 6px;
+            padding: 12px;
+            margin-bottom: 8px;
+            border: 1px solid var(--border-color);
+            transition: all 0.3s ease;
+        }
+
+        .target-item:hover {
+            border-color: var(--primary-color);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .target-item.active {
+            background: linear-gradient(135deg, rgba(74, 144, 226, 0.1), rgba(123, 104, 238, 0.1));
+            border-color: var(--primary-color);
+        }
+
+        .target-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .target-number {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .target-status {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 11px;
+        }
+
+        .status-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        .status-dot.tracking {
+            background: var(--success-color);
+        }
+
+        .status-dot.idle {
+            background: var(--text-secondary);
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+
+        .target-info {
+            display: flex;
+            gap: 12px;
+            font-size: 11px;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+        }
+
+        .target-actions {
+            display: flex;
+            gap: 4px;
+        }
+
+        .target-actions button {
+            width: 28px;
+            height: 28px;
+            font-size: 12px;
+            border-radius: 4px;
+        }
+
+        /* Map Container */
+        .map-container {
+            flex: 1;
+            position: relative;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Stats Panel */
+        .stats-panel {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            background: var(--bg-secondary);
+            border-radius: 8px;
+            padding: 12px;
+            box-shadow: var(--shadow-md);
+            z-index: 1000;
+            min-width: 160px;
+        }
+
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 12px;
+        }
+
+        .stat-label {
+            color: var(--text-secondary);
+        }
+
+        .stat-value {
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        /* Track Player */
+        .track-player {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--bg-secondary);
+            border-radius: 8px;
+            padding: 12px 16px;
+            box-shadow: var(--shadow-lg);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            z-index: 1000;
+            min-width: 380px;
+        }
+
+        .player-controls {
+            display: flex;
+            gap: 6px;
+        }
+
+        .player-btn {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            border: none;
+            background: var(--primary-color);
+            color: white;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+            font-size: 12px;
+        }
+
+        .player-btn:hover {
+            transform: scale(1.1);
+            box-shadow: var(--shadow-md);
+        }
+
+        .player-btn:disabled {
+            background: var(--text-secondary);
+            cursor: not-allowed;
+            transform: scale(1);
+        }
+
+        .player-progress {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .progress-bar {
+            height: 3px;
+            background: var(--border-color);
+            border-radius: 2px;
+            overflow: hidden;
+            cursor: pointer;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--primary-color), var(--secondary-color));
+            width: 0%;
+            transition: width 0.1s ease;
+        }
+
+        .progress-info {
+            display: flex;
+            justify-content: space-between;
+            font-size: 11px;
+            color: var(--text-secondary);
+        }
+
+        .speed-control {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .speed-label {
+            font-size: 11px;
+            color: var(--text-secondary);
+        }
+
+        .speed-select {
+            padding: 4px 8px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            font-size: 11px;
+            background: var(--bg-secondary);
+            cursor: pointer;
+        }
+
+        /* Custom Markers */
+        .custom-marker {
+            border: 2px solid white;
+            border-radius: 50%;
+            width: 16px;
+            height: 16px;
+            box-shadow: var(--shadow-md);
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 9px;
+            font-weight: bold;
+            color: white;
+            z-index: 10;
+        }
+
+        .custom-marker.latest {
+            width: 0;
+            height: 0;
+            border-left: 10px solid transparent;
+            border-right: 10px solid transparent;
+            border-bottom: 18px solid;
+            border-top: none;
+            border-radius: 0;
+            background: transparent;
+            box-shadow: none;
+            animation: pulse 2s infinite;
+            z-index: 20;
+            position: relative;
+        }
+
+        .custom-marker.latest::after {
+            content: attr(data-number);
+            position: absolute;
+            top: 4px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: white;
+            font-size: 10px;
+            font-weight: bold;
+        }
+
+        /* Tooltip */
+        .custom-tooltip {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 10px;
+            box-shadow: var(--shadow-md);
+            font-size: 11px;
+            min-width: 180px;
+        }
+
+        .tooltip-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 4px;
+        }
+
+        .tooltip-label {
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        .tooltip-value {
+            color: var(--text-primary);
+            font-weight: 600;
+        }
+
+        /* Loading spinner */
+        .loading {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Notification */
+        .notification {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            padding: 10px 20px;
+            border-radius: 6px;
+            box-shadow: var(--shadow-lg);
+            z-index: 2000;
+            animation: slideDown 0.3s ease;
+            font-size: 13px;
+        }
+
+        @keyframes slideDown {
+            from {
+                transform: translate(-50%, -100%);
+                opacity: 0;
+            }
+            to {
+                transform: translate(-50%, 0);
+                opacity: 1;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h1>
+                    <i class="fas fa-satellite-dish"></i>
+                    Real-time Location Tracking
+                </h1>
+                <div class="header-subtitle">Finding current location of users in real-time</div>
+            </div>
+            
+            <div class="sidebar-content">
+                <!-- Control Panel -->
+                <div class="control-panel">
+                    <h3>
+                        <i class="fas fa-cogs"></i>
+                        Global Control
+                    </h3>
+                    
+                    <div class="control-group">
+                        <label>Tracking Frequency</label>
+                        <select class="frequency-select" id="frequencySelect">
+                            <option value="15">15 seconds</option>
+                            <option value="30" selected>30 seconds</option>
+                            <option value="60">1 minute</option>
+                            <option value="180">3 minutes</option>
+                        </select>
+                    </div>
+                    
+                    <div class="action-buttons">
+                        <button class="btn-icon btn-primary" id="startAll" title="Start All">
+                            <i class="fas fa-play"></i>
+                        </button>
+                        <button class="btn-icon btn-danger" id="stopAll" title="Stop All">
+                            <i class="fas fa-stop"></i>
+                        </button>
+                        <button class="btn-icon btn-secondary" id="refreshAll" title="Refresh All">
+                            <i class="fas fa-sync-alt"></i>
+                        </button>
+                        <button class="btn-icon btn-danger" id="resetAll" title="Reset All">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Target List -->
+                <div class="target-list">
+                    <h3>
+                        <i class="fas fa-mobile-alt"></i>
+                        Target List
+                    </h3>
+                    <div id="targetList">
+                        <!-- Dynamically generated -->
+                    </div>
+                </div>
+            </div>
+        </aside>
+        
+        <!-- Map Container -->
+        <main class="map-container">
+            <div id="map"></div>
+            
+            <!-- Stats Panel -->
+            <div class="stats-panel">
+                <div class="stat-item">
+                    <span class="stat-label">Tracking:</span>
+                    <span class="stat-value" id="trackingCount">0</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Total Points:</span>
+                    <span class="stat-value" id="totalPoints">0</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Frequency:</span>
+                    <span class="stat-value" id="currentFreq">30s</span>
+                </div>
+            </div>
+            
+            <!-- Track Player -->
+            <div class="track-player" id="trackPlayer" style="display: none;">
+                <div class="player-controls">
+                    <button class="player-btn" id="playBtn" title="Play">
+                        <i class="fas fa-play"></i>
+                    </button>
+                    <button class="player-btn" id="pauseBtn" style="display: none;" title="Pause">
+                        <i class="fas fa-pause"></i>
+                    </button>
+                    <button class="player-btn" id="resetBtn" title="Reset">
+                        <i class="fas fa-redo"></i>
+                    </button>
+                </div>
+                <div class="player-progress">
+                    <div class="progress-bar" id="progressBar">
+                        <div class="progress-fill" id="progressFill"></div>
+                    </div>
+                    <div class="progress-info">
+                        <span id="currentTime">00:00</span>
+                        <span id="totalTime">00:00</span>
+                    </div>
+                </div>
+                <div class="speed-control">
+                    <span class="speed-label">Speed:</span>
+                    <select class="speed-select" id="speedSelect">
+                        <option value="2000">0.5x</option>
+                        <option value="1000" selected>1x</option>
+                        <option value="500">2x</option>
+                        <option value="250">4x</option>
+                    </select>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <script>
+        // Mock phone data with realistic English names
+        const phoneNumbers = [
+            { id: 1, number: '8613812345678', name: 'James Bond', status: 'idle', color: '#4A90E2' },
+            { id: 2, number: '8613956789012', name: 'Sarah Connor', status: 'idle', color: '#52C41A' },
+            { id: 3, number: '8615090123456', name: 'John Smith', status: 'idle', color: '#FAAD14' },
+            { id: 4, number: '8618634567890', name: 'Emma Wilson', status: 'idle', color: '#F5222D' }
+        ];
+
+        // Global variables
+        let map;
+        let markers = {}; // Store all markers for each phone: markers[phoneId] = [marker1, marker2, ...]
+        let polylines = {};
+        let sectors = {};
+        let trackingIntervals = {};
+        let currentFrequency = 30; // seconds
+        let isPlaying = false;
+        let playInterval;
+        let currentPlayIndex = 0;
+        let selectedPhone = null;
+        let allTracks = {};
+        let playSpeed = 1000; // milliseconds
+        let lastLocations = {}; // Store last location for each phone
+        let lastAngles = {}; // Store last movement angle for sector direction
+
+        // Initialize map - centered on Beijing Chaoyang District
+        function initMap() {
+            map = L.map('map').setView([39.9388, 116.4515], 13);
+            
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+                attribution: '© OpenStreetMap contributors © CARTO',
+                subdomains: 'abcd',
+                maxZoom: 19
+            }).addTo(map);
+        }
+
+        // Generate realistic location data in Beijing Chaoyang District
+        function generateMockLocation(phoneId) {
+            // Beijing Chaoyang District center coordinates
+            const chaoyangCenter = { lat: 39.9388, lng: 116.4515 };
+            
+            let lat, lng;
+            let angle;
+            
+            if (lastLocations[phoneId]) {
+                // Move from last location
+                const lastLoc = lastLocations[phoneId];
+                
+                // Cell tower positioning: 100-500m accuracy in urban areas
+                // Convert to degrees: 100m ≈ 0.0009°, 500m ≈ 0.0045°
+                const minDistance = 0.001; // ~100m
+                const maxDistance = 0.005; // ~500m
+                
+                // Random direction
+                angle = Math.random() * 2 * Math.PI;
+                const distance = minDistance + Math.random() * (maxDistance - minDistance);
+                
+                lat = lastLoc.lat + Math.sin(angle) * distance;
+                lng = lastLoc.lng + Math.cos(angle) * distance;
+                
+                // Store angle for sector direction
+                lastAngles[phoneId] = angle;
+                
+                // Keep within Chaoyang District bounds (approximately)
+                lat = Math.max(39.85, Math.min(40.00, lat));
+                lng = Math.max(116.40, Math.min(116.55, lng));
+            } else {
+                // First location - random within Chaoyang District
+                lat = chaoyangCenter.lat + (Math.random() - 0.5) * 0.15;
+                lng = chaoyangCenter.lng + (Math.random() - 0.5) * 0.15;
+                angle = Math.random() * 2 * Math.PI;
+                lastAngles[phoneId] = angle;
+            }
+            
+            // Store current location
+            lastLocations[phoneId] = { lat, lng };
+            
+            return {
+                lat: lat,
+                lng: lng,
+                time: new Date().toLocaleString('en-US'),
+                msisdn: phoneNumbers.find(p => p.id === phoneId)?.number || '',
+                imsi: `46001${Math.floor(Math.random() * 100000000).toString().padStart(8, '0')}`,
+                mcc: '460',
+                mnc: Math.floor(Math.random() * 10).toString(),
+                lac: Math.floor(Math.random() * 10000).toString(),
+                cellId: Math.floor(Math.random() * 100000).toString(),
+                rat: ['4G', '5G', '3G'][Math.floor(Math.random() * 3)]
+            };
+        }
+
+        // Create isosceles triangular sector
+        function createSector(phoneId, location, color) {
+            // Remove old sector
+            if (sectors[phoneId]) {
+                map.removeLayer(sectors[phoneId]);
+            }
+            
+            // 800m radius in degrees (approximately) - smaller than before
+            const radius = 0.0072;
+            const angle = lastAngles[phoneId] || 0;
+            const sectorAngle = Math.PI / 3; // 60 degree sector
+            
+            // Calculate triangle points for isosceles triangle
+            const centerLat = location.lat;
+            const centerLng = location.lng;
+            
+            // Point 1: Center (apex of triangle)
+            const p1 = [centerLat, centerLng];
+            
+            // Point 2: Left edge of sector (base left)
+            const leftAngle = angle - sectorAngle / 2;
+            const p2 = [
+                centerLat + Math.sin(leftAngle) * radius,
+                centerLng + Math.cos(leftAngle) * radius
+            ];
+            
+            // Point 3: Right edge of sector (base right)
+            const rightAngle = angle + sectorAngle / 2;
+            const p3 = [
+                centerLat + Math.sin(rightAngle) * radius,
+                centerLng + Math.cos(rightAngle) * radius
+            ];
+            
+            // Create isosceles triangular sector with lighter color
+            sectors[phoneId] = L.polygon([p1, p2, p3], {
+                color: color,
+                fillColor: color,
+                fillOpacity: 0.2, // Much lighter opacity
+                weight: 1,
+                opacity: 0.4
+            }).addTo(map);
+        }
+
+        // Create custom icon
+        function createCustomIcon(phoneId, pointIndex, isLatest, color) {
+            if (isLatest) {
+                return L.divIcon({
+                    html: `<div class="custom-marker latest" style="border-bottom-color: ${color};" data-number="${pointIndex}"></div>`,
+                    className: '',
+                    iconSize: [20, 18],
+                    iconAnchor: [10, 18]
+                });
+            } else {
+                return L.divIcon({
+                    html: `
+                        <div class="custom-marker" style="background: ${color};">
+                            ${pointIndex}
+                        </div>
+                    `,
+                    className: '',
+                    iconSize: [16, 16],
+                    iconAnchor: [8, 8]
+                });
+            }
+        }
+
+        // Create custom tooltip
+        function createTooltip(data) {
+            return `
+                <div class="custom-tooltip">
+                    <div class="tooltip-row">
+                        <span class="tooltip-label">Time:</span>
+                        <span class="tooltip-value">${data.time}</span>
+                    </div>
+                    <div class="tooltip-row">
+                        <span class="tooltip-label">MSISDN:</span>
+                        <span class="tooltip-value">${data.msisdn}</span>
+                    </div>
+                    <div class="tooltip-row">
+                        <span class="tooltip-label">IMSI:</span>
+                        <span class="tooltip-value">${data.imsi}</span>
+                    </div>
+                    <div class="tooltip-row">
+                        <span class="tooltip-label">MCC:</span>
+                        <span class="tooltip-value">${data.mcc}</span>
+                    </div>
+                    <div class="tooltip-row">
+                        <span class="tooltip-label">MNC:</span>
+                        <span class="tooltip-value">${data.mnc}</span>
+                    </div>
+                    <div class="tooltip-row">
+                        <span class="tooltip-label">LAC:</span>
+                        <span class="tooltip-value">${data.lac}</span>
+                    </div>
+                    <div class="tooltip-row">
+                        <span class="tooltip-label">CellId:</span>
+                        <span class="tooltip-value">${data.cellId}</span>
+                    </div>
+                    <div class="tooltip-row">
+                        <span class="tooltip-label">RAT:</span>
+                        <span class="tooltip-value">${data.rat}</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Update location - FIXED VERSION
+        function updateLocation(phoneId, locationData) {
+            // Initialize arrays if needed
+            if (!allTracks[phoneId]) {
+                allTracks[phoneId] = [];
+            }
+            
+            if (!markers[phoneId]) {
+                markers[phoneId] = [];
+            }
+            
+            // Add new location data
+            allTracks[phoneId].push(locationData);
+            const pointIndex = allTracks[phoneId].length;
+            const phone = phoneNumbers.find(p => p.id === phoneId);
+            
+            // Update previous latest marker to normal style
+            if (markers[phoneId].length > 0) {
+                const prevMarker = markers[phoneId][markers[phoneId].length - 1];
+                const prevIndex = pointIndex - 1;
+                prevMarker.setIcon(createCustomIcon(phoneId, prevIndex, false, phone.color));
+            }
+            
+            // Create new latest marker
+            const latestMarker = L.marker([locationData.lat, locationData.lng], {
+                icon: createCustomIcon(phoneId, pointIndex, true, phone.color)
+            }).addTo(map);
+            
+            latestMarker.bindTooltip(createTooltip(locationData), {
+                permanent: false,
+                direction: 'top',
+                offset: [0, -10]
+            });
+            
+            // Add to markers array
+            markers[phoneId].push(latestMarker);
+            
+            // Create/update sector
+            createSector(phoneId, locationData, phone.color);
+            
+            // Update polyline
+            updatePolyline(phoneId);
+            
+            // Update stats and UI immediately
+            updateStats();
+            renderTargetList();
+        }
+
+        // Update polyline
+        function updatePolyline(phoneId) {
+            const track = allTracks[phoneId];
+            if (track.length < 2) return;
+            
+            const latlngs = track.map(point => [point.lat, point.lng]);
+            const phone = phoneNumbers.find(p => p.id === phoneId);
+            
+            if (polylines[phoneId]) {
+                polylines[phoneId].setLatLngs(latlngs);
+            } else {
+                polylines[phoneId] = L.polyline(latlngs, {
+                    color: phone.color,
+                    weight: 3,
+                    opacity: 0.7,
+                    smoothFactor: 1
+                }).addTo(map);
+            }
+        }
+
+        // Render target list
+        function renderTargetList() {
+            const targetListEl = document.getElementById('targetList');
+            targetListEl.innerHTML = '';
+            
+            phoneNumbers.forEach(phone => {
+                const pointCount = allTracks[phone.id] ? allTracks[phone.id].length : 0;
+                const targetItem = document.createElement('div');
+                targetItem.className = `target-item ${phone.status === 'tracking' ? 'active' : ''}`;
+                targetItem.innerHTML = `
+                    <div class="target-header">
+                        <span class="target-number">${phone.number}</span>
+                        <div class="target-status">
+                            <span class="status-dot ${phone.status}"></span>
+                            <span>${phone.status === 'tracking' ? 'Tracking' : 'Idle'}</span>
+                        </div>
+                    </div>
+                    <div class="target-info">
+                        <span><i class="fas fa-user"></i> ${phone.name}</span>
+                        <span><i class="fas fa-map-marker-alt"></i> ${pointCount} points</span>
+                    </div>
+                    <div class="target-actions">
+                        <button class="btn-icon btn-primary" onclick="toggleTracking(${phone.id})" title="${phone.status === 'tracking' ? 'Stop' : 'Start'}">
+                            <i class="fas fa-${phone.status === 'tracking' ? 'stop' : 'play'}"></i>
+                        </button>
+                        <button class="btn-icon btn-secondary" onclick="refreshLocation(${phone.id})" title="Refresh">
+                            <i class="fas fa-sync-alt"></i>
+                        </button>
+                        <button class="btn-icon btn-secondary" onclick="resetTrack(${phone.id})" title="Reset">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                        <button class="btn-icon btn-secondary" onclick="playTrack(${phone.id})" title="Play">
+                            <i class="fas fa-play"></i>
+                        </button>
+                    </div>
+                `;
+                
+                targetItem.addEventListener('click', (e) => {
+                    if (!e.target.closest('button')) {
+                        selectPhone(phone.id);
+                    }
+                });
+                
+                targetListEl.appendChild(targetItem);
+            });
+        }
+
+        // Select phone
+        function selectPhone(phoneId) {
+            selectedPhone = phoneId;
+            document.querySelectorAll('.target-item').forEach((item, index) => {
+                if (phoneNumbers[index].id === phoneId) {
+                    item.classList.add('active');
+                } else {
+                    item.classList.remove('active');
+                }
+            });
+            
+            // Focus on the last location
+            if (allTracks[phoneId] && allTracks[phoneId].length > 0) {
+                const lastLocation = allTracks[phoneId][allTracks[phoneId].length - 1];
+                map.setView([lastLocation.lat, lastLocation.lng], 14);
+                if (markers[phoneId] && markers[phoneId].length > 0) {
+                    markers[phoneId][markers[phoneId].length - 1].openTooltip();
+                }
+            }
+        }
+
+        // Toggle tracking
+        function toggleTracking(phoneId) {
+            const phone = phoneNumbers.find(p => p.id === phoneId);
+            if (!phone) return;
+            
+            if (phone.status === 'tracking') {
+                stopTracking(phoneId);
+            } else {
+                startTracking(phoneId);
+            }
+            
+            renderTargetList();
+        }
+
+        // Start tracking
+        function startTracking(phoneId) {
+            const phone = phoneNumbers.find(p => p.id === phoneId);
+            if (!phone) return;
+            
+            phone.status = 'tracking';
+            
+            // Get location immediately
+            const location = generateMockLocation(phoneId);
+            updateLocation(phoneId, location);
+            
+            // Set interval tracking
+            trackingIntervals[phoneId] = setInterval(() => {
+                const location = generateMockLocation(phoneId);
+                updateLocation(phoneId, location);
+            }, currentFrequency * 1000);
+        }
+
+        // Stop tracking
+        function stopTracking(phoneId) {
+            const phone = phoneNumbers.find(p => p.id === phoneId);
+            if (!phone) return;
+            
+            phone.status = 'idle';
+            
+            if (trackingIntervals[phoneId]) {
+                clearInterval(trackingIntervals[phoneId]);
+                delete trackingIntervals[phoneId];
+            }
+        }
+
+        // Refresh location - FIXED VERSION
+        function refreshLocation(phoneId) {
+            console.log(`Refreshing location for phone ${phoneId}`);
+            const location = generateMockLocation(phoneId);
+            updateLocation(phoneId, location);
+            
+            // Show refresh animation
+            const btn = event.target.closest('button');
+            const icon = btn.querySelector('i');
+            icon.style.animation = 'spin 0.5s ease-in-out';
+            setTimeout(() => {
+                icon.style.animation = '';
+            }, 500);
+        }
+
+        // Reset track for specific target - FIXED VERSION
+        function resetTrack(phoneId) {
+            const phone = phoneNumbers.find(p => p.id === phoneId);
+            if (!phone) return;
+            
+            console.log(`Resetting track for ${phone.name} (ID: ${phoneId})`);
+            
+            // Stop tracking first
+            if (phone.status === 'tracking') {
+                stopTracking(phoneId);
+            }
+            
+            // Remove ALL markers for this phone
+            if (markers[phoneId] && markers[phoneId].length > 0) {
+                console.log(`Removing ${markers[phoneId].length} markers for phone ${phoneId}`);
+                markers[phoneId].forEach(marker => {
+                    map.removeLayer(marker);
+                });
+                delete markers[phoneId];
+            }
+            
+            // Remove polyline
+            if (polylines[phoneId]) {
+                map.removeLayer(polylines[phoneId]);
+                delete polylines[phoneId];
+            }
+            
+            // Remove sector
+            if (sectors[phoneId]) {
+                map.removeLayer(sectors[phoneId]);
+                delete sectors[phoneId];
+            }
+            
+            // Clear track data - this resets numbering
+            allTracks[phoneId] = [];
+            lastLocations[phoneId] = null;
+            lastAngles[phoneId] = null;
+            
+            console.log(`Track reset complete for ${phone.name}`);
+            
+            // Update stats and UI
+            updateStats();
+            renderTargetList();
+            
+            showNotification(`${phone.name} track cleared - ready for fresh start`);
+        }
+
+        // Global reset all tracks - FIXED VERSION
+        function resetAllTracks() {
+            console.log('Starting global reset of all tracks');
+            
+            // Stop all tracking
+            phoneNumbers.forEach(phone => {
+                if (phone.status === 'tracking') {
+                    stopTracking(phone.id);
+                }
+            });
+            
+            // Remove ALL markers for all phones
+            Object.keys(markers).forEach(phoneId => {
+                if (markers[phoneId] && markers[phoneId].length > 0) {
+                    console.log(`Removing ${markers[phoneId].length} markers for phone ${phoneId}`);
+                    markers[phoneId].forEach(marker => {
+                        map.removeLayer(marker);
+                    });
+                }
+            });
+            markers = {};
+            
+            // Remove all polylines
+            Object.keys(polylines).forEach(phoneId => {
+                if (polylines[phoneId]) {
+                    map.removeLayer(polylines[phoneId]);
+                }
+            });
+            polylines = {};
+            
+            // Remove all sectors
+            Object.keys(sectors).forEach(phoneId => {
+                if (sectors[phoneId]) {
+                    map.removeLayer(sectors[phoneId]);
+                }
+            });
+            sectors = {};
+            
+            // Clear all track data
+            allTracks = {};
+            lastLocations = {};
+            lastAngles = {};
+            
+            // Hide track player if visible
+            document.getElementById('trackPlayer').style.display = 'none';
+            isPlaying = false;
+            if (playInterval) {
+                clearInterval(playInterval);
+            }
+            
+            console.log('Global reset complete');
+            
+            // Update stats and UI
+            updateStats();
+            renderTargetList();
+            
+            showNotification('All tracks cleared - ready for fresh start');
+        }
+
+        // Play track
+        function playTrack(phoneId) {
+            if (!allTracks[phoneId] || allTracks[phoneId].length === 0) {
+                showNotification('No track data available');
+                return;
+            }
+            
+            selectedPhone = phoneId;
+            currentPlayIndex = 0;
+            isPlaying = true;
+            
+            // Show player
+            document.getElementById('trackPlayer').style.display = 'flex';
+            document.getElementById('playBtn').style.display = 'none';
+            document.getElementById('pauseBtn').style.display = 'flex';
+            
+            // Update player info
+            updatePlayerInfo(phoneId);
+            
+            // Start playing
+            playInterval = setInterval(() => {
+                if (currentPlayIndex >= allTracks[phoneId].length) {
+                    pauseTrack();
+                    return;
+                }
+                
+                const location = allTracks[phoneId][currentPlayIndex];
+                map.setView([location.lat, location.lng], 14);
+                
+                // Create temporary marker
+                const phone = phoneNumbers.find(p => p.id === phoneId);
+                const tempMarker = L.marker([location.lat, location.lng], {
+                    icon: L.divIcon({
+                        html: `<div style="background: white; border: 2px solid ${phone.color}; border-radius: 50%; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; font-weight: bold; color: ${phone.color}; font-size: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.3);">${currentPlayIndex + 1}</div>`,
+                        className: '',
+                        iconSize: [24, 24],
+                        iconAnchor: [12, 12]
+                    })
+                }).addTo(map);
+                
+                setTimeout(() => {
+                    map.removeLayer(tempMarker);
+                }, playSpeed * 0.8);
+                
+                currentPlayIndex++;
+                updatePlayerProgress(phoneId);
+            }, playSpeed);
+        }
+
+        // Pause track
+        function pauseTrack() {
+            isPlaying = false;
+            if (playInterval) {
+                clearInterval(playInterval);
+            }
+            document.getElementById('playBtn').style.display = 'flex';
+            document.getElementById('pauseBtn').style.display = 'none';
+        }
+
+        // Reset track player
+        function resetTrackPlayer() {
+            pauseTrack();
+            currentPlayIndex = 0;
+            if (selectedPhone) {
+                updatePlayerProgress(selectedPhone);
+            }
+        }
+
+        // Update player info
+        function updatePlayerInfo(phoneId) {
+            const track = allTracks[phoneId];
+            if (!track || track.length === 0) return;
+            
+            const duration = track.length;
+            document.getElementById('totalTime').textContent = formatTime(duration);
+            document.getElementById('currentTime').textContent = '00:00';
+        }
+
+        // Update player progress
+        function updatePlayerProgress(phoneId) {
+            const track = allTracks[phoneId];
+            if (!track) return;
+            
+            const progress = (currentPlayIndex / track.length) * 100;
+            document.getElementById('progressFill').style.width = `${progress}%`;
+            document.getElementById('currentTime').textContent = formatTime(currentPlayIndex);
+        }
+
+        // Format time
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        // Update stats - FIXED VERSION
+        function updateStats() {
+            const trackingCount = phoneNumbers.filter(p => p.status === 'tracking').length;
+            
+            // Calculate total points by counting actual track data
+            let totalPoints = 0;
+            Object.keys(allTracks).forEach(phoneId => {
+                if (allTracks[phoneId] && Array.isArray(allTracks[phoneId])) {
+                    totalPoints += allTracks[phoneId].length;
+                }
+            });
+            
+            console.log(`Stats update: ${trackingCount} tracking, ${totalPoints} total points`);
+            
+            document.getElementById('trackingCount').textContent = trackingCount;
+            document.getElementById('totalPoints').textContent = totalPoints;
+            
+            // Format frequency display
+            let freqText = '30s';
+            if (currentFrequency < 60) {
+                freqText = `${currentFrequency}s`;
+            } else if (currentFrequency === 60) {
+                freqText = '1 min';
+            } else if (currentFrequency < 3600) {
+                freqText = `${currentFrequency / 60} min`;
+            } else {
+                freqText = `${currentFrequency / 3600} hr`;
+            }
+            document.getElementById('currentFreq').textContent = freqText;
+        }
+
+        // Show notification
+        function showNotification(message) {
+            const notification = document.createElement('div');
+            notification.className = 'notification';
+            notification.textContent = message;
+            
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.style.animation = 'slideDown 0.3s ease reverse';
+                setTimeout(() => {
+                    document.body.removeChild(notification);
+                }, 300);
+            }, 2000);
+        }
+
+        // Event listeners
+        document.addEventListener('DOMContentLoaded', () => {
+            console.log('Application initialized');
+            
+            initMap();
+            renderTargetList();
+            updateStats();
+            
+            // Frequency select - immediate effect
+            document.getElementById('frequencySelect').addEventListener('change', (e) => {
+                currentFrequency = parseInt(e.target.value);
+                updateStats();
+                
+                // Update all tracking phones immediately without stopping
+                phoneNumbers.forEach(phone => {
+                    if (phone.status === 'tracking') {
+                        // Clear existing interval
+                        if (trackingIntervals[phone.id]) {
+                            clearInterval(trackingIntervals[phone.id]);
+                        }
+                        // Set new interval with updated frequency
+                        trackingIntervals[phone.id] = setInterval(() => {
+                            const location = generateMockLocation(phone.id);
+                            updateLocation(phone.id, location);
+                        }, currentFrequency * 1000);
+                    }
+                });
+                
+                showNotification(`Frequency updated to ${e.target.options[e.target.selectedIndex].text}`);
+            });
+            
+            // Speed select
+            document.getElementById('speedSelect').addEventListener('change', (e) => {
+                playSpeed = parseInt(e.target.value);
+                if (isPlaying && selectedPhone) {
+                    pauseTrack();
+                    playTrack(selectedPhone);
+                }
+            });
+            
+            // Global controls
+            document.getElementById('startAll').addEventListener('click', () => {
+                phoneNumbers.forEach(phone => {
+                    if (phone.status === 'idle') {
+                        startTracking(phone.id);
+                    }
+                });
+                renderTargetList();
+                showNotification('Started tracking all targets');
+            });
+            
+            document.getElementById('stopAll').addEventListener('click', () => {
+                phoneNumbers.forEach(phone => {
+                    if (phone.status === 'tracking') {
+                        stopTracking(phone.id);
+                    }
+                });
+                renderTargetList();
+                showNotification('Stopped tracking all targets');
+            });
+            
+            document.getElementById('refreshAll').addEventListener('click', () => {
+                phoneNumbers.forEach(phone => {
+                    const location = generateMockLocation(phone.id);
+                    updateLocation(phone.id, location);
+                });
+                showNotification('Refreshed all locations');
+            });
+            
+            // Global reset - FIXED VERSION
+            const resetAllBtn = document.getElementById('resetAll');
+            resetAllBtn.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                
+                console.log('Global reset button clicked');
+                
+                // Use a simple confirm dialog
+                const confirmReset = confirm('Are you sure you want to reset all tracks? This will clear all tracking data.');
+                
+                if (confirmReset) {
+                    console.log('User confirmed global reset');
+                    resetAllTracks();
+                } else {
+                    console.log('User cancelled global reset');
+                }
+            });
+            
+            // Player controls
+            document.getElementById('playBtn').addEventListener('click', () => {
+                if (selectedPhone) {
+                    playTrack(selectedPhone);
+                }
+            });
+            
+            document.getElementById('pauseBtn').addEventListener('click', pauseTrack);
+            document.getElementById('resetBtn').addEventListener('click', resetTrackPlayer);
+            
+            // Progress bar click - manual drag
+            let isDragging = false;
+            
+            document.getElementById('progressBar').addEventListener('mousedown', (e) => {
+                isDragging = true;
+                updateProgressFromMouse(e);
+            });
+            
+            document.addEventListener('mousemove', (e) => {
+                if (isDragging) {
+                    updateProgressFromMouse(e);
+                }
+            });
+            
+            document.addEventListener('mouseup', () => {
+                isDragging = false;
+            });
+            
+            function updateProgressFromMouse(e) {
+                if (!selectedPhone || !allTracks[selectedPhone]) return;
+                
+                const rect = document.getElementById('progressBar').getBoundingClientRect();
+                const percent = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+                currentPlayIndex = Math.floor(allTracks[selectedPhone].length * percent);
+                updatePlayerProgress(selectedPhone);
+                
+                // Jump to that position
+                if (currentPlayIndex < allTracks[selectedPhone].length) {
+                    const location = allTracks[selectedPhone][currentPlayIndex];
+                    map.setView([location.lat, location.lng], 14);
+                }
+            }
+        });
+    </script>
+</body>
+</html>
